@@ -1,0 +1,48 @@
+export type Punto = [number, number];
+
+/** Colores tomados del plano original del Piso 7: relleno y borde de cada zona. */
+export const COLORES = {
+  esmeralda: { nombre: "Esmeralda", fondo: "#004027", borde: "#009C58" },
+  magenta: { nombre: "Magenta", fondo: "#440042", borde: "#9F009E" },
+  violeta: { nombre: "Violeta", fondo: "#260042", borde: "#58009F" },
+  verde: { nombre: "Verde", fondo: "#004000", borde: "#009C00" },
+  rojo: { nombre: "Rojo", fondo: "#460000", borde: "#A80000" },
+  ocre: { nombre: "Ocre", fondo: "#413600", borde: "#9E8000" },
+  azul: { nombre: "Azul", fondo: "#002941", borde: "#006A9D" },
+  naranja: { nombre: "Naranja", fondo: "#441E00", borde: "#A54600" },
+  crema: { nombre: "Crema (oficinas)", fondo: "#4A4A4A", borde: "#FFFDA3" },
+} as const;
+export type Color = keyof typeof COLORES;
+
+export interface Piso {
+  id: number;
+  nombre: string;
+  estado: "publicado" | "pendiente";
+  /** "piso-7" = geometría vectorial incluida; una URL = plano subido; null = sin plano. */
+  plano: string | null;
+  ancho: number;
+  alto: number;
+}
+
+export interface Area {
+  id: string;
+  nombre: string;
+  pisoId: number;
+  tipo: "area" | "oficina";
+  x: number;
+  y: number;
+  zona: Punto[];
+  color: Color;
+  descripcion: string;
+  foto: string | null;
+  representante: string | null;
+  cargo: string | null;
+  video: string | null;
+  subtitulos: string | null;
+  estado: "publicado" | "borrador";
+  /** Marca el contenido de ejemplo para que el visitante lo distinga. */
+  demo: boolean;
+}
+
+export interface Ajustes { logo: string | null }
+export interface Contenido { pisos: Piso[]; areas: Area[]; ajustes: Ajustes }

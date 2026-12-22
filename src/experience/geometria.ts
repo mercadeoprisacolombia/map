@@ -1,0 +1,26 @@
+import datos from "@/data/piso-7.json";
+import type { Punto } from "@/lib/tipos";
+
+export const PLANO7 = datos as {
+  ancho: number; alto: number; contorno: string; macizos: string; mobiliario: string; muros: string; escalera: string;
+  iconos: Record<"verde" | "cian" | "rosa" | "morado" | "amarillo", string>;
+};
+
+export const leerAnillos = (d: string): Punto[][] =>
+  d.split("M").filter(Boolean).map((s) => s.replace("Z", "").split("L").map((p) => p.split(" ").map(Number) as Punto));
+
+export const centro = (z: Punto[]): Punto => {
+  const c = caja(z);
+  return [c.x + c.w / 2, c.y + c.h / 2];
+};
+export const caja = (z: Punto[]) => {
+  const xs = z.map((p) => p[0]), ys = z.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+};
+export const dentro = ([x, y]: Punto, r: Punto[]) => {
+  let d = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) d = !d;
+  return d;
+};
