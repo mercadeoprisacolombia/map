@@ -15,4 +15,5 @@ const html = `<!DOCTYPE html>
 <body><div id="raiz"></div><script>${de(".js").replaceAll("</script", "<\\/script")}</script></body></html>`;
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/universo-prisa-demo.html", html);
+writeFileSync("index.html", html); // lo que sirve GitHub Pages desde la raíz
 console.log(`dist/universo-prisa-demo.html  ${(html.length / 1048576).toFixed(2)} MB`);

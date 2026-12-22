@@ -64,3 +64,7 @@ npm run build && npm run test:e2e
 ```
 
 `npm run demo:html` genera un único HTML con el recorrido público, sin administrador.
+
+## GitHub Pages
+
+El recorrido público está en https://mercadeoprisacolombia.github.io/map/. GitHub Pages sirve el `index.html` de la raíz, que se genera con `npm run demo:html` a partir de `src/data/semilla.ts`: tras cambiar contenidos o código, ejecútalo y sube el resultado. No lo edites a mano. El administrador no funciona ahí, porque necesita servidor.
