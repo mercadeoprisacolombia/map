@@ -73,6 +73,16 @@ await Promise.all([
     await boton(p, "Piso 7", true).first().click(); await boton(p, "Compras", true).waitFor();
     assert.equal(await p.title(), "Universo PRISA");
   }),
+  prueba("escalera, estudios y baños", { ...esc, ...calma }, async (p, foto) => {
+    await p.goto(`${U}/#plano-8`); await p.locator(".plano").waitFor();
+    await boton(p, "Oficina de Diana Calderón", true).waitFor(); await boton(p, "Bajar por la escalera al Piso 7").click(); await boton(p, "Compras", true).waitFor(); assert.equal(new URL(p.url()).hash, "#plano-7"); await foto("e1-piso7");
+    await p.locator(".escalera").click({ position: { x: 4, y: 40 } }); await boton(p, "Focus", true).waitFor(); await foto("e2-piso8");
+    await p.locator(".zona.estudio").nth(12).click(); await p.locator(".ficha").waitFor(); assert.match(await p.locator(".ficha h2").innerText(), /^Estudio de grabación \d+$/); await foto("e3-estudio");
+    assert.equal(await p.getByText("Representante por confirmar").count(), 0);
+    await boton(p, /Directorio/).click(); await p.getByRole("searchbox").fill("bano"); assert.equal(await p.locator(".dir li").count(), 6); await foto("e4-banos");
+    await p.locator(".dir li button").first().click(); await p.getByRole("heading", { name: /^Baño/ }).waitFor(); await foto("e5-bano");
+    await p.goto(`${U}/#plano-7`); await boton(p, "Bajar por la escalera al Piso 6").click(); await boton(p, "Ir al Piso 7").click(); await boton(p, "Compras", true).waitFor();
+  }),
   prueba("video: no arranca solo, subtítulos y mandos", { ...esc, ...calma }, async (p, foto) => {
     await p.goto(`${U}/#area-sistemas`); await p.locator(".ficha").waitFor();
     const v = (f) => p.locator("video").evaluate(f);
@@ -85,14 +95,14 @@ await Promise.all([
   }),
   prueba("directorio: búsqueda, filtro y visitadas", { ...esc, ...calma }, async (p, foto) => {
     await p.goto(`${U}/#area-podcast`); await p.locator(".ficha").waitFor(); await boton(p, /Directorio/).click();
-    const d = p.getByRole("dialog"); await d.getByText("1 de 40 visitadas").waitFor(); await foto("d7-directorio");
+    const d = p.getByRole("dialog"); await d.getByText("1 de 61 visitadas").waitFor(); await foto("d7-directorio");
     await d.getByRole("searchbox").fill("direccion"); assert.equal(await d.locator("li").count(), 1);
     await d.getByRole("searchbox").fill("rrhh"); assert.equal(await d.locator("li").count(), 1);
     await d.getByRole("searchbox").fill("zzz"); await d.getByText("Sin resultados").waitFor(); await boton(d, "Ver todas las áreas").click();
     await boton(d, "Piso 6", true).click(); await d.getByText("Este piso aún no tiene áreas publicadas").waitFor();
     await boton(d, "Todos").click(); await d.getByRole("searchbox").fill("jorge"); await d.locator("li button").click();
     await p.getByRole("heading", { name: "Oficina de Jorge Lopez" }).waitFor(); await p.getByText("Todavía no hay video").waitFor();
-    await p.reload(); await boton(p, /Directorio/).getByText("2/40").waitFor();
+    await p.reload(); await boton(p, /Directorio/).getByText("2/61").waitFor();
     assert.equal(await p.getByText(/sin identificar/i).count(), 0, "los borradores no se publican");
   }),
   prueba("recorrido táctil en teléfono", movil, async (p, foto) => {

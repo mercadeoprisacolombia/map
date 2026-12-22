@@ -22,7 +22,7 @@ El recorrido queda en `http://localhost:3000` y el administrador en `/admin` (no
 | Colores | Los de los mapas originales, no los del brief |
 | Edificio 3D | Recreación inspirada en la foto de la fachada sobre la planta real; no está a escala |
 | Piso 6 | Sin plano; muestra un aviso |
-| Salas del piso 8 con micrófono o cámara | Dibujadas en el plano; sin ficha porque no tienen nombre |
+| Salas del piso 8 con micrófono o cámara | Estudios de grabación (1 a 15) y de video; la numeración es provisional |
 | Descripciones, cargos, representantes de área y fotografías | Vacíos, a la espera de contenido real |
 | Video | De demostración, rotulado como tal |
 | Logotipo | Falta el archivo oficial; se sube en *Marca y QR*. Mientras tanto se ve el nombre en texto |

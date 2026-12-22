@@ -74,6 +74,11 @@ const piso8 = enPiso(8, [
 
   oficina("oficina-stiven-arce", "Stiven Arce", 424, 190, [[397, 121], [526, 172], [471, 291], [430, 263], [397, 236], [352, 223]]),
   oficina("oficina-gustavo-jaramillo", "Gustavo Jaramillo", 545, 245, [[528, 173], [616, 207], [558, 333], [515, 314], [473, 291]]),
+  oficina("oficina-alejandro-santos", "Alejandro Santos", 690, 285, [[618, 208], [833, 290], [837, 360], [750, 368], [665, 360], [560, 333]]),
+  oficina("oficina-gabriel-de-las-casas", "Gabriel de las Casas", 888, 255, [[836, 156], [941, 156], [944, 304], [890, 297], [836, 288]]),
+  oficina("oficina-diana-calderon", "Diana Calderón", 985, 262, [[943, 156], [1028, 156], [1028, 312], [946, 305]]),
+  oficina("oficina-bernardo-jaramillo", "Bernardo Jaramillo", 1080, 262, [[1029, 156], [1127, 156], [1130, 304], [1080, 311], [1029, 312]]),
+  oficina("oficina-orlando-villar", "Orlando Villar", 1200, 240, [[1129, 156], [1258, 156], [1258, 268], [1195, 292], [1131, 304]]),
   oficina("oficina-jhon-cepeda", "Jhon Cepeda", 696, 480, [[622, 518], [650, 478], [690, 445], [730, 424], [769, 414], [762, 459], [732, 541]]),
   oficina("oficina-vicente-moros", "Vicente Moros", 664, 578, [[620, 521], [732, 543], [709, 635], [599, 606]]),
   oficina("oficina-sebastian-garcia", "Sebastian Garcia", 640, 668, [[598, 609], [708, 638], [698, 732], [574, 697]]),
@@ -83,7 +88,32 @@ const piso8 = enPiso(8, [
   oficina("oficina-felipe-reyes", "Felipe Reyes", 490, 1240, [[436, 1201], [551, 1201], [551, 1290], [412, 1290]]),
 ]);
 
-export const areas: Area[] = [...piso7, ...piso8];
+// Salas con micrófono o cámara en el plano. La numeración es provisional: el plano no las nombra.
+const cabinas = [409, 454, 498, 543, 590, 638, 687, 745];
+const salas: [x: number, y: number, zona: Punto[]][] = [
+  ...cabinas.slice(1).map((y, i): [number, number, Punto[]] => [963, (cabinas[i] + y) / 2, rect(936, cabinas[i] + 2, 992, y - 2)]),
+  [475, 1350, [[411, 1292], [551, 1292], [551, 1406], [396, 1406]]],
+  [475, 1455, [[396, 1409], [551, 1409], [551, 1502], [401, 1502]]],
+  [304, 1744, [[312, 1666], [330, 1671], [367, 1672], [377, 1810], [242, 1833], [199, 1796]]],
+  [512, 1643, [[427, 1590], [551, 1583], [582, 1760], [412, 1643], [424, 1618]]],
+  [921, 1554, [[883, 1507], [962, 1507], [981, 1550], [939, 1602], [883, 1602]]],
+  [1130, 1355, [[1023, 1285], [1060, 1293], [1100, 1287], [1131, 1260], [1178, 1301], [1257, 1301], [1257, 1402], [1061, 1439], [1030, 1390], [1017, 1330]]],
+  [1196, 1468, [[1104, 1434], [1257, 1405], [1257, 1526], [1135, 1509], [1128, 1465]]],
+  [1173, 1583, [[1135, 1512], [1257, 1529], [1257, 1574], [1218, 1574], [1218, 1656], [1125, 1656], [1079, 1574], [1115, 1545]]],
+];
+const lugar = (id: string, nombre: string, tipo: Area["tipo"], color: Color, x: number, y: number, zona: Punto[], descripcion: string): Area =>
+  ({ ...oficina(id, null, x, y, zona, color, nombre), tipo, descripcion, estado: "publicado" });
+const estudios = enPiso(8, [
+  ...salas.map(([x, y, z], i) => lugar(`estudio-grabacion-${i + 1}`, `Estudio de grabación ${i + 1}`, "estudio", "cian", x, y, z, "Estudio de grabación de audio.")),
+  lugar("estudio-video", "Estudio de video", "estudio", "cian", 890, 1247, rect(833, 1202, 950, 1293), "Estudio de grabación de video y audio."),
+]);
+const banos = [7, 8].flatMap((n) => enPiso(n, [
+  lugar(`bano-mujeres-${n}`, "Baño de mujeres", "servicio", "rosa", 640, 1710, [[567, 1656], [676, 1620], [709, 1755], [585, 1776]], ""),
+  lugar(`bano-hombres-${n}`, "Baño de hombres", "servicio", "rosa", 735, 1690, [[679, 1620], [740, 1618], [742, 1650], [795, 1650], [815, 1739], [711, 1754]], ""),
+  lugar(`bano-accesible-${n}`, "Baño accesible", "servicio", "rosa", 590, 1613, [[554, 1584], [611, 1580], [626, 1643], [567, 1653]], ""),
+]));
+
+export const areas: Area[] = [...piso7, ...piso8, ...estudios, ...banos];
 
 export const semilla: Contenido = { pisos, areas, ajustes: { logo: null } };
 /** Lo que ve el público. */

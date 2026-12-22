@@ -80,6 +80,16 @@ h1.frase { padding-bottom: .06em; }
 .zona.area:hover { fill: var(--b); } .zona.oficina:hover { fill-opacity: .16; }
 .zona.area.sel { fill: var(--b); stroke: #fff; } .zona.oficina.sel { fill-opacity: .28; stroke-opacity: 1; }
 .con-sel .zona:not(.sel) { opacity: .45; } .con-sel .punto:not(.sel) { opacity: .5; }
+.zona.estudio, .zona.servicio { fill: var(--b); fill-opacity: .1; stroke-opacity: 0; stroke-width: 4; } .zona.servicio { fill-opacity: 0; }
+.zona.estudio:hover, .zona.servicio:hover { fill-opacity: .28; } .zona.estudio.sel, .zona.servicio.sel { fill-opacity: .35; stroke-opacity: 1; }
+/* En estudios y baños el propio icono del plano es la señal; se toca la sala entera. */
+.punto:is(.estudio, .servicio) { --e: .7; pointer-events: none; } .punto:is(.estudio, .servicio) > :not(.toque, title) { display: none; }
+.escalera { fill: #00dff2; fill-opacity: 0; cursor: pointer; transition: fill-opacity .25s; } .escalera:hover { fill-opacity: .3; }
+.peldano { transform: scale(var(--p, 1)); cursor: pointer; } .peldano:focus { outline: none; }
+.peldano rect { fill: #00dff2; stroke: #313131; stroke-width: 2; transition: fill .2s; } .peldano:hover rect { fill: #fff; } .peldano:focus-visible rect { stroke: var(--entrada); stroke-width: 3; }
+.peldano path { fill: none; stroke: #222; stroke-width: 3; } .peldano text { fill: #222; font-weight: 850; font-size: 15px; text-anchor: middle; }
+.subiendo, .bajando { animation: caracol .8s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 40% 52%; } .subiendo { --g: 38deg; --z: .72; } .bajando { --g: -38deg; --z: 1.35; }
+@keyframes caracol { from { opacity: 0; transform: rotate(var(--g)) scale(var(--z)); } }
 .marca { fill: #fff; pointer-events: none; transition: opacity .4s; } .con-sel .marca:not(.sel) { opacity: .5; }
 .con-logo { --e: .62; } .con-logo text, .con-logo .onda { display: none; }
 .punto { transform: scale(calc(var(--p, 1) * var(--e, 1))); cursor: pointer; transition: opacity .4s; }

@@ -151,8 +151,8 @@ export class Escena {
         interior.add(muros, new THREE.Mesh(extruir(macizos, 0.58, LOSA), mat(1, { color: 0x6a6a6a })));
       }
       for (const a of areas) if (a.pisoId === piso.id && a.zona.length > 2) {
-        const es = a.tipo === "area", k = COLORES[a.color].borde, alto = es ? 0.36 : 0.05;
-        const m = new THREE.Mesh(extruir([aForma(a.zona)], alto, LOSA), mat(es ? 1 : 0.3, es ? { color: k, emissive: k, emissiveIntensity: 0.25 } : { color: k }));
+        const es = a.tipo === "area", k = COLORES[a.color].borde, alto = es ? 0.36 : a.tipo === "estudio" ? 0.12 : 0.05;
+        const m = new THREE.Mesh(extruir([aForma(a.zona)], alto, LOSA), mat(es ? 1 : a.tipo === "estudio" ? 0.6 : 0.3, es ? { color: k, emissive: k, emissiveIntensity: 0.25 } : { color: k }));
         m.castShadow = es;
         interior.add(m);
         const logo = logoDe(piso.plano, a.id);

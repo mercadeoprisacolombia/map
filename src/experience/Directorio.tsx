@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { COLORES, type Contenido } from "@/lib/tipos";
+import { COLORES, TIPOS, type Contenido } from "@/lib/tipos";
 import { Icono } from "./iconos";
 
+const TITULOS = { area: "Áreas", estudio: "Estudios de grabación y video", oficina: "Oficinas", servicio: "Baños" };
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f.]/g, "").toLowerCase();
 
 interface Props { contenido: Contenido; visitadas: Set<string>; actual: string | null; alElegir(id: string): void; alCerrar(): void; alBorrar(): void }
@@ -14,7 +15,8 @@ export function Directorio({ contenido: { pisos, areas }, visitadas, actual, alE
 
   const n = norm(q.trim());
   const lista = areas.filter((a) => (piso === null || a.pisoId === piso) && (!n || norm(`${a.nombre} ${a.representante ?? ""} ${a.cargo ?? ""}`).includes(n)));
-  const vistas = areas.filter((a) => visitadas.has(a.id)).length;
+  const visitables = areas.filter((a) => a.tipo !== "servicio");
+  const vistas = visitables.filter((a) => visitadas.has(a.id)).length;
   const sinPlano = piso !== null && pisos.find((p) => p.id === piso)?.estado !== "publicado";
 
   return (
@@ -30,16 +32,16 @@ export function Directorio({ contenido: { pisos, areas }, visitadas, actual, alE
           </div>
         </header>
         <div className="dir-lista">
-          {(["area", "oficina"] as const).map((t) => {
-            const l = lista.filter((a) => a.tipo === t);
+          {TIPOS.map((t) => {
+            const l = lista.filter((a) => a.tipo === t).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
             return l.length > 0 && (
               <section key={t}>
-                <h3>{t === "area" ? "Áreas" : "Oficinas"}</h3>
+                <h3>{TITULOS[t]}</h3>
                 <ul>{l.map((a) => (
                   <li key={a.id}><button onClick={() => alElegir(a.id)} aria-current={a.id === actual || undefined}>
                     <i style={{ background: COLORES[a.color].fondo, borderColor: COLORES[a.color].borde }} />
                     <span>{a.nombre}<small>Piso {a.pisoId}</small></span>
-                    {visitadas.has(a.id) && <em><Icono n="visto" />Visitada</em>}
+                    {a.tipo !== "servicio" && visitadas.has(a.id) && <em><Icono n="visto" />Visitada</em>}
                   </button></li>
                 ))}</ul>
               </section>
@@ -49,8 +51,8 @@ export function Directorio({ contenido: { pisos, areas }, visitadas, actual, alE
             <button className="btn" onClick={() => { setQ(""); setPiso(null); }}>Ver todas las áreas</button></div>}
         </div>
         <footer>
-          <progress max={areas.length || 1} value={vistas} aria-label="Áreas visitadas" />
-          <p>{vistas} de {areas.length} visitadas{vistas > 0 && <button className="enlace" onClick={alBorrar}>Borrar mi recorrido</button>}</p>
+          <progress max={visitables.length || 1} value={vistas} aria-label="Áreas visitadas" />
+          <p>{vistas} de {visitables.length} visitadas{vistas > 0 && <button className="enlace" onClick={alBorrar}>Borrar mi recorrido</button>}</p>
         </footer>
       </div>
     </dialog>

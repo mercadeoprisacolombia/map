@@ -1,4 +1,4 @@
-import { COLORES, type Area, type Piso, type Punto } from "./tipos";
+import { COLORES, TIPOS, type Area, type Piso, type Punto } from "./tipos";
 
 export class ErrorDeDatos extends Error {}
 type Obj = Record<string, unknown>;
@@ -42,7 +42,7 @@ export function validarArea(v: unknown): Area {
     id, zona,
     nombre: texto(o.nombre, "el nombre", 120, true),
     pisoId: numero(o.pisoId, "El piso", -20, 200),
-    tipo: uno(o.tipo, ["area", "oficina"] as const, "El tipo"),
+    tipo: uno(o.tipo, TIPOS, "El tipo"),
     x: numero(o.x, "La ubicación", 0, 20000), y: numero(o.y, "La ubicación", 0, 20000),
     color: uno(o.color, Object.keys(COLORES) as Area["color"][], "El color"),
     descripcion: texto(o.descripcion, "La descripción", 3000),

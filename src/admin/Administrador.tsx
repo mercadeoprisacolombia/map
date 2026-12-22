@@ -7,7 +7,7 @@ import { EditorArea } from "./EditorArea";
 import { Pisos } from "./Pisos";
 
 type Datos = Contenido & { sitio: string | null };
-const falta = (a: Area) => [!a.descripcion && "descripción", !a.foto && "foto", !a.representante && "representante", !a.cargo && "cargo", (!a.video || a.demo) && "video"].filter(Boolean) as string[];
+const falta = (a: Area) => (a.tipo === "servicio" ? [] : a.tipo === "estudio" ? [!a.descripcion && "descripción", !a.foto && "foto"] : [!a.descripcion && "descripción", !a.foto && "foto", !a.representante && "representante", !a.cargo && "cargo", (!a.video || a.demo) && "video"]).filter(Boolean) as string[];
 
 function Acceso({ alEntrar }: { alEntrar(): void }) {
   const [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);

@@ -12,9 +12,15 @@ export const COLORES = {
   naranja: { nombre: "Naranja", fondo: "#441E00", borde: "#A54600" },
   lima: { nombre: "Lima", fondo: "#313F00", borde: "#7C9A00" },
   granate: { nombre: "Granate", fondo: "#46001D", borde: "#A8004B" },
+  cian: { nombre: "Cian (estudios)", fondo: "#007D86", borde: "#00DFF2" },
+  rosa: { nombre: "Rosa (baños)", fondo: "#565656", borde: "#FF91FF" },
   crema: { nombre: "Crema (oficinas)", fondo: "#4A4A4A", borde: "#FFFDA3" },
 } as const;
 export type Color = keyof typeof COLORES;
+
+/** "servicio" = baños y similares: aparecen en el plano y el directorio, pero no cuentan como visita. */
+export const TIPOS = ["area", "estudio", "oficina", "servicio"] as const;
+export type Tipo = (typeof TIPOS)[number];
 
 export interface Piso {
   id: number;
@@ -30,7 +36,7 @@ export interface Area {
   id: string;
   nombre: string;
   pisoId: number;
-  tipo: "area" | "oficina";
+  tipo: Tipo;
   x: number;
   y: number;
   zona: Punto[];

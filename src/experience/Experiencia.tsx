@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Contenido } from "@/lib/tipos";
 import { Directorio } from "./Directorio";
 import { Edificio } from "./Edificio";
+import { masCercano } from "./Escalera";
 import { Ficha } from "./Ficha";
 import { Icono } from "./iconos";
 import { Marca } from "./Marca";
@@ -20,6 +21,7 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
   const [cruzando, setCruzando] = useState(false);
   const [enPlano, setEnPlano] = useState(false);
   const [dir, setDir] = useState(false);
+  const [giro, setGiro] = useState(0); // sentido de la escalera: 1 sube, -1 baja
   const [sobre, setSobre] = useState<number | null>(null);
   const [visitadas, setVisitadas] = useState<Set<string>>(new Set());
 
@@ -32,10 +34,11 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
     return () => removeEventListener("hashchange", leer);
   }, [contenido]);
 
-  const ir = useCallback((r: Partial<Ruta>) => {
+  const ir = useCallback((r: Partial<Ruta>, giroNuevo = 0) => {
     const n: Ruta = { vista: "edificio", piso: null, area: null, ...r };
     setRuta(n);
     setDir(false);
+    setGiro(giroNuevo);
     const h = escribirRuta(n);
     if (location.hash !== h) location.hash = h;
   }, []);
@@ -49,9 +52,12 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
   const piso = pisos.find((p) => p.id === ruta.piso) ?? null;
   const area = areas.find((a) => a.id === ruta.area) ?? null;
   const delPiso = useMemo(() => areas.filter((a) => a.pisoId === ruta.piso), [areas, ruta.piso]);
-  const propias = areas.filter((a) => visitadas.has(a.id)).length;
+  const visitables = areas.filter((a) => a.tipo !== "servicio");
+  const propias = visitables.filter((a) => visitadas.has(a.id)).length;
+  const cuantas = (t: string, uno: string, varios: string) => { const n = delPiso.filter((a) => a.tipo === t).length; return n ? [`${n} ${n === 1 ? uno : varios}`] : []; };
+  const resumen = [...cuantas("area", "área", "áreas"), ...cuantas("estudio", "estudio", "estudios"), ...cuantas("oficina", "oficina", "oficinas")].join(", ").replace(/, ([^,]*)$/, " y $1");
   const plano = ruta.vista === "plano" && piso;
-  const disponible = pisos.find((p) => p.estado === "publicado");
+  const disponible = piso && masCercano(piso, pisos);
 
   // Tocar un piso lo selecciona; tocarlo de nuevo entra en su plano.
   const tocar = (p: number) => ir(ruta.piso === p && ruta.vista === "edificio" ? { vista: "plano", piso: p } : { piso: p });
@@ -71,7 +77,8 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
       <Edificio contenido={contenido} ruta={ruta} cruzando={cruzando} alTocar={tocar} alSenalar={setSobre} alLlegar={() => setEnPlano(true)} />
 
       {plano && enPlano && (piso.estado === "publicado" && piso.plano
-        ? <Plano key={piso.id} piso={piso} areas={delPiso} sel={ruta.area} visitadas={visitadas} alElegir={(id) => ir({ vista: "plano", piso: piso.id, area: id })} />
+        ? <Plano key={piso.id} piso={piso} areas={delPiso} sel={ruta.area} visitadas={visitadas} pisos={pisos} giro={giro}
+          alElegir={(id) => ir({ vista: "plano", piso: piso.id, area: id })} alSubir={(p) => ir({ vista: "plano", piso: p.id }, Math.sign(p.id - piso.id))} />
         : <div className="sin-plano">
           <strong className="cifra" aria-hidden="true">{piso.id}</strong>
           <h2>El plano del {piso.nombre} aún no está disponible</h2>
@@ -91,7 +98,7 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
               {piso && <button onClick={() => ir({ vista: ruta.area ? "plano" : ruta.vista, piso: piso.id })} aria-current={!area ? "page" : undefined}>{piso.nombre}</button>}
               {area && <span aria-current="page">{area.nombre.split(" · ")[0]}</span>}
             </nav>
-            <button className="btn cab-dir" onClick={() => setDir(true)}><Icono n="lista" /><span>Directorio</span><small aria-label={`${propias} de ${areas.length} visitadas`}>{propias}/{areas.length}</small></button>
+            <button className="btn cab-dir" onClick={() => setDir(true)}><Icono n="lista" /><span>Directorio</span><small aria-label={`${propias} de ${visitables.length} visitadas`}>{propias}/{visitables.length}</small></button>
           </header>
 
           <nav className="ascensor" aria-label="Elegir piso">
@@ -106,7 +113,7 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
             <section className="pie" aria-live="polite">
               {piso ? <>
                 <h1>{piso.nombre}</h1>
-                <p>{piso.estado === "publicado" ? `${delPiso.filter((a) => a.tipo === "area").length} áreas y ${delPiso.filter((a) => a.tipo === "oficina").length} oficinas para descubrir.` : "El plano de este piso está en preparación."}</p>
+                <p>{piso.estado === "publicado" ? `${resumen} para descubrir.` : "El plano de este piso está en preparación."}</p>
                 {piso.estado === "publicado" && <button className="btn btn-p" onClick={() => ir({ vista: "plano", piso: piso.id })}>Explorar el plano</button>}
               </> : <>
                 <h1>Elige un piso</h1>

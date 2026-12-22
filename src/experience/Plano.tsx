@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import gsap from "gsap";
 import { COLORES, type Area, type Piso } from "@/lib/tipos";
 import { caja, geometria, leerAnillos, logoDe } from "./geometria";
+import { Escalera } from "./Escalera";
 import { Icono } from "./iconos";
 import { PlanoBase } from "./PlanoBase";
 
-interface Props { piso: Piso; areas: Area[]; sel: string | null; visitadas: Set<string>; alElegir(id: string): void }
+interface Props { piso: Piso; areas: Area[]; sel: string | null; visitadas: Set<string>; pisos: Piso[]; giro: number; alElegir(id: string): void; alSubir(piso: Piso): void }
 
 /** Parte un nombre en líneas cortas para que quepa bajo su punto. */
 function lineas(a: Area) {
@@ -21,7 +22,7 @@ function lineas(a: Area) {
   return r;
 }
 
-export function Plano({ piso, areas, sel, visitadas, alElegir }: Props) {
+export function Plano({ piso, areas, sel, visitadas, pisos, giro, alElegir, alSubir }: Props) {
   const svg = useRef<SVGSVGElement>(null), mundo = useRef<SVGGElement>(null);
   const v = useRef({ x: 0, y: 0, k: 0.3 }), min = useRef(0.1);
   const arrastro = useRef(false);
@@ -114,7 +115,7 @@ export function Plano({ piso, areas, sel, visitadas, alElegir }: Props) {
 
   const tocar = (id: string) => { if (!arrastro.current) alElegir(id); };
   return (
-    <div className="plano">
+    <div className={`plano${giro ? (giro > 0 ? " subiendo" : " bajando") : ""}`}>
       <svg ref={svg} role="group" aria-label={`Plano del ${piso.nombre}`} className={sel ? "con-sel" : undefined}>
         <g ref={mundo}>
           <PlanoBase piso={piso} />
@@ -123,11 +124,13 @@ export function Plano({ piso, areas, sel, visitadas, alElegir }: Props) {
               style={{ "--f": COLORES[a.color].fondo, "--b": COLORES[a.color].borde } as React.CSSProperties} />
           ))}
           {areas.map((a) => { const l = logoDe(piso.plano, a.id); return l && <path key={a.id} d={l} className={`marca${a.id === sel ? " sel" : ""}`} fillRule="evenodd" />; })}
+          {geometria(piso.plano) && <Escalera piso={piso} pisos={pisos} alSubir={(p) => { if (!arrastro.current) alSubir(p); }} />}
           {areas.map((a) => (
             <g key={a.id} transform={`translate(${a.x} ${a.y})`}>
               <g className={`punto ${a.tipo}${a.id === sel ? " sel" : ""}${visitadas.has(a.id) ? " visto" : ""}${logoDe(piso.plano, a.id) ? " con-logo" : ""}`} role="button" tabIndex={0}
                 aria-label={`${a.nombre}${visitadas.has(a.id) ? ", visitada" : ""}`} style={{ "--f": COLORES[a.color].fondo, "--b": COLORES[a.color].borde } as React.CSSProperties}
                 onClick={() => tocar(a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alElegir(a.id); } }}>
+                <title>{a.nombre}</title>
                 <circle className="toque" r="15" />
                 <circle className="onda" r="8" />
                 <circle className="disco" r="8" />

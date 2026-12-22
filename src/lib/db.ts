@@ -29,16 +29,23 @@ export function db() {
   if (!d.prepare("SELECT 1 FROM ajustes WHERE clave='semilla'").get()) {
     semilla.pisos.forEach(guardarPiso);
     semilla.areas.forEach(guardarArea);
-    d.prepare("INSERT INTO ajustes VALUES ('semilla','2')").run();
-  } else if (d.prepare("SELECT 1 FROM ajustes WHERE clave='semilla' AND valor='1'").get()) {
-    // Primera versión: tenía los pisos 1 a 7. Se conserva todo lo editado y se incorpora el piso 8.
-    d.exec("DELETE FROM pisos WHERE id<6 AND plano IS NULL AND id NOT IN (SELECT pisoId FROM areas)");
-    if (!existePiso(8)) guardarPiso(semilla.pisos.find((p) => p.id === 8)!);
-    semilla.areas.filter((a) => a.pisoId === 8 && !existeArea(a.id)).forEach(guardarArea);
-    d.exec("UPDATE ajustes SET valor='2' WHERE clave='semilla'");
-  }
+    d.prepare("INSERT INTO ajustes VALUES ('semilla','3')").run();
+  } else actualizarSemilla(d);
   d.exec("COMMIT");
   return d;
+}
+
+/** Incorpora el contenido inicial de versiones nuevas sin tocar lo que ya se editó. */
+function actualizarSemilla(d: DatabaseSync) {
+  const v = Number(d.prepare("SELECT valor FROM ajustes WHERE clave='semilla'").get()!.valor);
+  if (v >= 3) return;
+  if (v < 2) { // La primera versión tenía los pisos 1 a 7.
+    d.exec("DELETE FROM pisos WHERE id<6 AND plano IS NULL AND id NOT IN (SELECT pisoId FROM areas)");
+    if (!existePiso(8)) guardarPiso(semilla.pisos.find((p) => p.id === 8)!);
+  }
+  const nuevas = ["alejandro-santos", "gabriel-de-las-casas", "diana-calderon", "bernardo-jaramillo", "orlando-villar"].map((x) => `oficina-${x}`);
+  semilla.areas.filter((a) => ((v < 2 && a.pisoId === 8) || nuevas.includes(a.id) || a.tipo === "estudio" || a.tipo === "servicio") && existePiso(a.pisoId) && !existeArea(a.id)).forEach(guardarArea);
+  d.exec("UPDATE ajustes SET valor='3' WHERE clave='semilla'");
 }
 
 export function guardarPiso(p: Piso) {
