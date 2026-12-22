@@ -2,21 +2,25 @@ import type { Piso } from "@/lib/tipos";
 import { geometria } from "./geometria";
 
 // Centro de la escalera de caracol, igual en todos los planos incluidos.
-const X = 459, Y = 985;
+export const CARACOL = { x: 459, y: 985 };
 
 export const masCercano = (de: Piso, pisos: Piso[]) =>
   pisos.filter((p) => p.id !== de.id && p.estado === "publicado").sort((a, b) => Math.abs(a.id - de.id) - Math.abs(b.id - de.id))[0];
 
+export function contiguos(piso: Piso, pisos: Piso[]) {
+  const orden = [...pisos].sort((a, b) => a.id - b.id), i = orden.findIndex((p) => p.id === piso.id);
+  return [{ p: orden[i + 1], sube: true }, { p: orden[i - 1], sube: false }].filter((s) => s.p);
+}
+
 /** La escalera de caracol conecta los pisos: cada flecha lleva al contiguo. */
 export function Escalera({ piso, pisos, alSubir }: { piso: Piso; pisos: Piso[]; alSubir(p: Piso): void }) {
-  const orden = [...pisos].sort((a, b) => a.id - b.id), i = orden.findIndex((p) => p.id === piso.id);
-  const salidas = [{ p: orden[i + 1], sube: true }, { p: orden[i - 1], sube: false }].filter((s) => s.p);
+  const salidas = contiguos(piso, pisos);
   const directo = masCercano(piso, pisos) ?? salidas[0]?.p;
   if (!directo) return null;
   return (
     <>
       <path className="escalera" d={geometria(piso.plano)!.escalera} onClick={() => alSubir(directo)}><title>{`Escalera al ${directo.nombre}`}</title></path>
-      <g transform={`translate(${X} ${Y})`}>
+      <g transform={`translate(${CARACOL.x} ${CARACOL.y})`}>
         {salidas.map(({ p, sube }, n) => {
           const nombre = `${sube ? "Subir" : "Bajar"} por la escalera al ${p.nombre}`;
           return (

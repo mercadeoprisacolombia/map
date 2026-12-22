@@ -6,11 +6,11 @@ export const SENAL = { verde: "#00FFB0", cian: "#00DFF2", rosa: "#FF91FF", morad
 
 type Rotulo = [x: number, y: number, lineas: string[], cuerpo: number];
 const EMERGENCIA: Rotulo[] = [[887, 500, ["ESCALERAS", "EMERGENCIA"], 11], [790, 1588, ["ESCALERAS", "EMERGENCIA"], 11]];
-const ROTULOS: Record<string, Rotulo[]> = {
+export const ROTULOS: Record<string, Rotulo[]> = {
   "piso-7": [[740, 1051, ["RECEPCIÓN"], 15], [717, 1177, ["SEGURIDAD"], 15], [688, 1310, ["ENTRADA"], 15], ...EMERGENCIA],
   "piso-8": EMERGENCIA,
 };
-const VACIOS = ["605,981 650,967 716,961 668,1103 588,1097", "759,960 815,963 815,1112 708,1109"];
+export const VACIOS = ["605,981 650,967 716,961 668,1103 588,1097", "759,960 815,963 815,1112 708,1109"];
 
 /** Dibujo arquitectónico del piso, sin interacción. Un plano subido sustituye al incluido. */
 export const PlanoBase = memo(function PlanoBase({ piso, rotulos = true }: { piso: Piso; rotulos?: boolean }) {

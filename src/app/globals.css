@@ -69,8 +69,26 @@ h1.frase { padding-bottom: .06em; }
 .ascensor [data-sobre], .ascensor button:hover { background: #6d6d6d; color: #fff; }
 .ascensor button[aria-current] { background: var(--entrada); color: #222; }
 
+/* Maqueta */
+.etiquetas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: aparece .5s .35s both; }
+.etiquetas > * { position: absolute; left: 0; top: 0; } .etiquetas i { font-style: normal; display: block; white-space: nowrap; }
+.etiquetas > * > b { display: grid; justify-items: center; font-weight: 850; font-size: 12px; line-height: 1.12; text-shadow: 0 0 4px rgb(0 0 0 / .75), 0 1px 2px rgb(0 0 0 / .7); }
+.eti { pointer-events: auto; } .eti > b { padding: 6px; transition: opacity .3s; } .eti:focus { outline: none; } .eti:focus-visible > b { outline: 3px solid var(--entrada); }
+.eti em { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--b); border: 2.5px solid #fff; margin-bottom: 3px; transition: scale .2s; } .eti:hover em, .eti.sel em { scale: 1.25; }
+.eti em .ico { width: 13px; height: 13px; stroke-width: 4; } .eti.oficina em { width: 13px; height: 13px; border-color: #313131; border-width: 2px; color: #313131; } .eti.oficina em .ico { width: 9px; height: 9px; }
+.eti.oficina i { font-size: 10.5px; opacity: 0; transition: opacity .25s; } .cerca .eti.oficina i, .eti.oficina:is(.sel, :hover, :focus-visible) i { opacity: 1; }
+.eti.con-logo em { width: 14px; height: 14px; border-width: 2px; } .eti.con-logo i { display: none; } .eti.con-logo:not(.visto, .sel, :hover, :focus-visible) em { opacity: 0; }
+/* De lejos basta el nombre sobre el bloque; al acercarse aparece el punto. */
+.etiquetas:not(.cerca) .eti.area:not(.visto, .sel, :focus-visible) em { display: none; }
+.eti:is(.estudio, .servicio) { pointer-events: none; } .eti:is(.estudio, .servicio) em { opacity: 0; } .eti:is(.estudio, .servicio):focus-visible em { opacity: 1; }
+.etiquetas.con-sel .eti:not(.sel) > b { opacity: .55; }
+.eti-rotulo > b { font-size: 10px !important; } .etiquetas:not(.cerca) .eti-rotulo { opacity: .0; }
+.eti-escalera > b { gap: 2px !important; } .eti-escalera button { pointer-events: auto; display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 9px 0 6px; background: #00dff2; color: #222; font-weight: 850; font-size: 16px; } .eti-escalera button:hover { background: #fff; } .eti-escalera .ico { stroke-width: 3.5; width: 17px; height: 17px; }
+.modo { position: absolute; z-index: 8; left: 20px; bottom: calc(24px + var(--sb)); display: flex; gap: 2px; } .modo button { width: 48px; height: 44px; background: var(--macizo); font-weight: 800; font-size: 15px; } .modo [aria-pressed=true] { background: var(--entrada); color: #222; }
+.con-ficha .edificio .mandos { transform: translateX(-470px); }
+
 /* Plano */
-.v-plano .cabecera { background: var(--fondo); }
+.v-plano .cabecera { background: rgb(49 49 49 / .97); }
 .plano { background: var(--fondo); animation: aparece .45s ease both; }
 @keyframes aparece { from { opacity: 0; } }
 .plano svg:not(.ico) { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } .plano svg:active { cursor: grabbing; }
@@ -107,7 +125,7 @@ h1.frase { padding-bottom: .06em; }
 .cifra { font-size: clamp(110px, 24vh, 240px); line-height: .8; font-weight: 900; color: var(--macizo); }
 
 /* Ficha */
-.ficha { position: absolute; z-index: 12; top: 0; right: 0; bottom: 0; width: 460px; background: var(--panel); border-left: 6px solid var(--b); overflow: hidden auto; overscroll-behavior: contain; animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; user-select: text; -webkit-user-select: text; }
+.ficha { position: absolute; z-index: 12; top: 0; right: 0; bottom: 0; width: 460px; background: rgb(62 62 62 / .985); border-left: 6px solid var(--b); overflow: hidden auto; overscroll-behavior: contain; animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; user-select: text; -webkit-user-select: text; }
 @keyframes entra { from { transform: translateX(100%); } }
 .con-ficha .cab-dir, .con-ficha .plano .mandos { transform: translateX(-470px); }
 .ficha-barra { position: sticky; top: 0; z-index: 3; padding: calc(12px + var(--st)) 20px 12px; background: var(--panel); }
@@ -161,7 +179,10 @@ progress { appearance: none; display: block; width: 100%; height: 6px; border: 0
   .sin-plano { padding: 110px 20px 40px 64px; }
   .ficha { top: 38%; left: 0; width: auto; border-left: 0; border-top: 6px solid var(--b); animation-name: sube; } .ficha-barra { padding: 10px 16px; } .ficha-barra .btn { width: 100%; } .ficha-cuerpo { padding-inline: 16px; } .ficha h2 { font-size: 27px; } .ficha-foto figcaption { padding-left: 16px; }
   @keyframes sube { from { transform: translateY(100%); } }
-  .con-ficha .cab-dir, .con-ficha .plano .mandos { transform: none; } .con-ficha .ascensor, .con-ficha .plano .mandos { visibility: hidden; }
+  .con-ficha .cab-dir, .con-ficha .mandos { transform: none !important; } .con-ficha :is(.ascensor, .mandos, .modo) { visibility: hidden; }
+  .etiquetas > * > b { font-size: 9.5px; } .eti em { width: 17px; height: 17px; margin-bottom: 1px; } .eti.oficina i { font-size: 9px; } .eti-escalera button { height: 27px; font-size: 14px; }
+  .modo { left: 10px; bottom: calc(14px + var(--sb)); } .modo button { width: 44px; }
+  .v-plano .edificio .mandos { top: auto; bottom: calc(14px + var(--sb)); translate: none; grid-auto-flow: column; }
 }
 @media (max-width: 380px) { .cab-dir span { display: none; } }
 @media (max-height: 520px) {

@@ -5,6 +5,7 @@ import { Directorio } from "./Directorio";
 import { Edificio } from "./Edificio";
 import { masCercano } from "./Escalera";
 import { Ficha } from "./Ficha";
+import { geometria } from "./geometria";
 import { Icono } from "./iconos";
 import { Marca } from "./Marca";
 import { Plano } from "./Plano";
@@ -21,6 +22,8 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
   const [cruzando, setCruzando] = useState(false);
   const [enPlano, setEnPlano] = useState(false);
   const [dir, setDir] = useState(false);
+  const [modo, setModo] = useState<"3d" | "2d">("3d");
+  const [sin3d, setSin3d] = useState(false);
   const [giro, setGiro] = useState(0); // sentido de la escalera: 1 sube, -1 baja
   const [sobre, setSobre] = useState<number | null>(null);
   const [visitadas, setVisitadas] = useState<Set<string>>(new Set());
@@ -56,8 +59,12 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
   const propias = visitables.filter((a) => visitadas.has(a.id)).length;
   const cuantas = (t: string, uno: string, varios: string) => { const n = delPiso.filter((a) => a.tipo === t).length; return n ? [`${n} ${n === 1 ? uno : varios}`] : []; };
   const resumen = [...cuantas("area", "área", "áreas"), ...cuantas("estudio", "estudio", "estudios"), ...cuantas("oficina", "oficina", "oficinas")].join(", ").replace(/, ([^,]*)$/, " y $1");
+  const conMaqueta = !sin3d && piso?.estado === "publicado" && !!geometria(piso.plano), maqueta = conMaqueta && modo === "3d";
   const plano = ruta.vista === "plano" && piso;
   const disponible = piso && masCercano(piso, pisos);
+
+  const elegir = (id: string) => ir({ vista: "plano", piso: areas.find((a) => a.id === id)!.pisoId, area: id });
+  const subir = (p?: { id: number }) => { const d = p ?? disponible; if (d && piso) ir({ vista: "plano", piso: d.id }, Math.sign(d.id - piso.id)); };
 
   // Tocar un piso lo selecciona; tocarlo de nuevo entra en su plano.
   const tocar = (p: number) => ir(ruta.piso === p && ruta.vista === "edificio" ? { vista: "plano", piso: p } : { piso: p });
@@ -74,11 +81,12 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
 
   return (
     <main className={`exp v-${ruta.vista}${area ? " con-ficha" : ""}`}>
-      <Edificio contenido={contenido} ruta={ruta} cruzando={cruzando} alTocar={tocar} alSenalar={setSobre} alLlegar={() => setEnPlano(true)} />
+      <Edificio contenido={contenido} ruta={ruta} cruzando={cruzando} planta={maqueta} giro={giro} visitadas={visitadas}
+        alElegir={elegir} alSubir={subir} alFallar={() => setSin3d(true)} alTocar={tocar} alSenalar={setSobre} alLlegar={() => setEnPlano(true)} />
 
-      {plano && enPlano && (piso.estado === "publicado" && piso.plano
+      {plano && enPlano && !maqueta && (piso.estado === "publicado" && piso.plano
         ? <Plano key={piso.id} piso={piso} areas={delPiso} sel={ruta.area} visitadas={visitadas} pisos={pisos} giro={giro}
-          alElegir={(id) => ir({ vista: "plano", piso: piso.id, area: id })} alSubir={(p) => ir({ vista: "plano", piso: p.id }, Math.sign(p.id - piso.id))} />
+          alElegir={elegir} alSubir={subir} />
         : <div className="sin-plano">
           <strong className="cifra" aria-hidden="true">{piso.id}</strong>
           <h2>El plano del {piso.nombre} aún no está disponible</h2>
@@ -109,6 +117,12 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
             ))}
           </nav>
 
+          {plano && enPlano && conMaqueta && (
+            <div className="modo" role="group" aria-label="Forma de ver el piso">
+              {(["3d", "2d"] as const).map((m) => <button key={m} aria-pressed={modo === m} aria-label={m === "3d" ? "Ver en 3D" : "Ver plano 2D"} onClick={() => setModo(m)}>{m.toUpperCase()}</button>)}
+            </div>
+          )}
+
           {ruta.vista === "edificio" && (
             <section className="pie" aria-live="polite">
               {piso ? <>
@@ -127,7 +141,7 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
 
       {area && piso && enPlano && <Ficha key={area.id} area={area} piso={piso} alVolver={() => ir({ vista: "plano", piso: piso.id })} />}
       {dir && <Directorio contenido={contenido} visitadas={visitadas} actual={ruta.area} alCerrar={() => setDir(false)}
-        alElegir={(id) => ir({ vista: "plano", piso: areas.find((a) => a.id === id)!.pisoId, area: id })} alBorrar={() => { const s = new Set<string>(); guardar(s); setVisitadas(s); }} />}
+        alElegir={elegir} alBorrar={() => { const s = new Set<string>(); guardar(s); setVisitadas(s); }} />}
       {listo && ruta.vista === "portal" && <Portal logo={ajustes.logo} alCruzar={() => setCruzando(true)} alTerminar={() => ir({})} />}
     </main>
   );

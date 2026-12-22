@@ -30,6 +30,7 @@ async function prueba(nombre, opciones, f) {
 const boton = (p, name, exact) => p.getByRole("button", { name, exact });
 const esc = { viewport: { width: 1280, height: 800 } }, { deviceScaleFactor: _, ...movil } = devices["iPhone 13"];
 const sinScroll = async (p) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desborde horizontal");
+const en3d = (p) => p.locator(".etiquetas").waitFor(), en2d = async (p) => { await boton(p, "Ver plano 2D").click(); await p.locator(".plano").waitFor(); };
 const calma = { reducedMotion: "reduce" };
 
 await Promise.all([
@@ -39,7 +40,7 @@ await Promise.all([
     await p.getByRole("heading", { name: "Elige un piso" }).waitFor(); await p.waitForTimeout(3000); await foto("d2-edificio");
     await boton(p, "Piso 7", true).click(); await p.waitForTimeout(3000); await foto("d3-piso");
     await boton(p, "Explorar el plano").click();
-    await p.locator(".plano").waitFor(); await p.waitForTimeout(800); await foto("d4-plano");
+    await en3d(p); await p.waitForTimeout(1500); await foto("d4-plano");
     await boton(p, "Compras", true).click();
     await p.getByRole("heading", { name: "Compras" }).waitFor(); await p.waitForTimeout(1300); await foto("d5-ficha");
     assert.equal(new URL(p.url()).hash, "#area-compras");
@@ -47,7 +48,7 @@ await Promise.all([
     await p.goBack(); await p.getByRole("heading", { name: "Piso 7" }).waitFor();
   }),
   prueba("plano: zoom, arrastre y ficha", { ...esc, ...calma }, async (p) => {
-    await p.goto(`${U}/#plano-7`); await p.locator(".plano").waitFor();
+    await p.goto(`${U}/#plano-7`); await en2d(p);
     const tr = () => p.locator(".plano svg > g").first().getAttribute("transform"), k = async () => +(await tr()).match(/scale\((.+)\)/)[1];
     const k0 = await k(); await boton(p, "Acercar").click(); assert.ok(await k() > k0);
     await p.mouse.move(640, 400); await p.mouse.wheel(0, -300); await p.waitForTimeout(100); assert.ok(await k() > k0 * 1.6);
@@ -67,14 +68,14 @@ await Promise.all([
     for (const b of ["Alejar", "Girar a la derecha", "Acercar"]) await boton(p, b).click();
   }),
   prueba("piso 8: emisoras, cambio de piso y selector", { ...esc, ...calma }, async (p, foto) => {
-    await p.goto(`${U}/#plano-8`); await p.locator(".plano").waitFor(); await foto("d8-plano8");
+    await p.goto(`${U}/#plano-8`); await en2d(p); await foto("d8-plano8");
     assert.equal(await p.locator(".ascensor button").count(), 3); assert.equal(await p.locator(".marca").count(), 8);
     await boton(p, "LOS40", true).click(); await p.getByRole("heading", { name: "LOS40" }).waitFor(); await foto("d9-los40");
     await boton(p, "Piso 7", true).first().click(); await boton(p, "Compras", true).waitFor();
     assert.equal(await p.title(), "Universo PRISA");
   }),
   prueba("escalera, estudios y baños", { ...esc, ...calma }, async (p, foto) => {
-    await p.goto(`${U}/#plano-8`); await p.locator(".plano").waitFor();
+    await p.goto(`${U}/#plano-8`); await en2d(p);
     await boton(p, "Oficina de Diana Calderón", true).waitFor(); await boton(p, "Bajar por la escalera al Piso 7").click(); await boton(p, "Compras", true).waitFor(); assert.equal(new URL(p.url()).hash, "#plano-7"); await foto("e1-piso7");
     await p.locator(".escalera").click({ position: { x: 4, y: 40 } }); await boton(p, "Focus", true).waitFor(); await foto("e2-piso8");
     await p.locator(".zona.estudio").nth(12).click(); await p.locator(".ficha").waitFor(); assert.match(await p.locator(".ficha h2").innerText(), /^Estudio de grabación \d+$/); await foto("e3-estudio");
@@ -82,6 +83,18 @@ await Promise.all([
     await boton(p, /Directorio/).click(); await p.getByRole("searchbox").fill("bano"); assert.equal(await p.locator(".dir li").count(), 6); await foto("e4-banos");
     await p.locator(".dir li button").first().click(); await p.getByRole("heading", { name: /^Baño/ }).waitFor(); await foto("e5-bano");
     await p.goto(`${U}/#plano-7`); await boton(p, "Bajar por la escalera al Piso 6").click(); await boton(p, "Ir al Piso 7").click(); await boton(p, "Compras", true).waitFor();
+  }),
+  prueba("maqueta 3D: zonas, arrastre, escalera y cambio a 2D", { ...esc, ...calma }, async (p, foto) => {
+    await p.goto(`${U}/#plano-7`); await en3d(p); await p.waitForTimeout(1200);
+    const lugar = async (n) => { const b = await boton(p, n, true).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); return { x: b[0], y: b[1] }; };
+    const a = await lugar("Sistemas");
+    await p.mouse.move(a.x - 25, a.y + 45); await p.mouse.down(); await p.mouse.move(a.x - 90, a.y + 10, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(700);
+    assert.equal(await p.locator(".ficha").count(), 0, "arrastrar no abre fichas"); const b = await lugar("Sistemas"); assert.ok(Math.abs(b.x - a.x) > 20, "el arrastre mueve la maqueta");
+    await boton(p, "Ver todo el piso").click(); await p.waitForTimeout(500);
+    const c = await lugar("Sistemas"); await p.mouse.click(c.x - 25, c.y + 45); await p.getByRole("heading", { name: "Sistemas" }).waitFor(); await foto("f1-ficha3d");
+    await boton(p, "Volver al plano").click(); await boton(p, "Subir por la escalera al Piso 8").click(); await boton(p, "Focus", true).waitFor(); await p.waitForTimeout(700); await foto("f2-piso8");
+    await boton(p, "Estudio de video", true).focus(); await p.keyboard.press("Enter"); await p.getByRole("heading", { name: "Estudio de video" }).waitFor(); await p.keyboard.press("Escape");
+    await en2d(p); await boton(p, "Ver en 3D").click(); await en3d(p); assert.equal(await p.locator(".plano").count(), 0);
   }),
   prueba("video: no arranca solo, subtítulos y mandos", { ...esc, ...calma }, async (p, foto) => {
     await p.goto(`${U}/#area-sistemas`); await p.locator(".ficha").waitFor();
@@ -109,7 +122,7 @@ await Promise.all([
     await p.goto(U); await p.waitForTimeout(3500); await foto("m1-portal"); await boton(p, "Entrar").tap();
     await p.getByRole("heading", { name: "Elige un piso" }).waitFor(); await p.waitForTimeout(3000); await foto("m2-edificio"); await sinScroll(p);
     await boton(p, "Piso 7", true).tap(); await p.waitForTimeout(3000); await foto("m3-piso");
-    await boton(p, "Explorar el plano").tap(); await p.locator(".plano").waitFor(); await p.waitForTimeout(800); await foto("m4-plano");
+    await boton(p, "Explorar el plano").tap(); await en3d(p); await p.waitForTimeout(1500); await foto("m4-plano");
     await boton(p, "Audiovisual").tap(); await p.locator(".ficha").waitFor(); await p.waitForTimeout(1300); await foto("m5-ficha"); await sinScroll(p);
     await boton(p, "Volver al plano").tap(); await p.locator(".ficha").waitFor({ state: "detached" });
     await boton(p, /Directorio/).tap(); await p.getByRole("dialog").waitFor(); await p.waitForTimeout(600); await foto("m6-directorio"); await sinScroll(p);

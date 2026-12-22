@@ -3,7 +3,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
 import { COLORES, type Area, type Piso, type Punto } from "@/lib/tipos";
 import { cinta, MODULO, texturas, type Tramo } from "./fachada";
-import { dentro, geometria, leerAnillos, logoDe, PLANO7 } from "./geometria";
+import { SENAL, VACIOS } from "./PlanoBase";
+import { CARACOL } from "./Escalera";
+import { centro, dentro, geometria, leerAnillos, logoDe, PLANO7 } from "./geometria";
 
 const S = 0.01, ALTO = 1.25, LOSA = 0.12, CARA = -2.02, FONDO = 0x313131, FOV = 24;
 const { ancho: W, alto: H } = PLANO7;
@@ -13,10 +15,12 @@ interface Nivel {
   mats: { m: THREE.Material & { opacity: number }; o: number }[];
   borde: THREE.MeshStandardMaterial;
   /** Fachada: se desvanece para mostrar el interior del piso elegido (piel = 0…1). */
-  fachada: THREE.MeshStandardMaterial[]; interior: THREE.Group; piel: number;
+  fachada: THREE.MeshStandardMaterial[]; interior: THREE.Group; piel: number; zonas: Zona[]; escalera?: THREE.Object3D;
 }
-interface Camara { r: number; t: number; f: number; y: number; dx: number }
-interface Opciones { alTocar(piso: number): void; alSenalar(piso: number | null): void }
+interface Camara { r: number; t: number; f: number; y: number; dx: number; dy: number; x: number; z: number }
+interface Zona { id: string; tipo: Area["tipo"]; x: number; y: number; alto: number; malla: THREE.Mesh; mat: THREE.MeshStandardMaterial; entrada: { m: THREE.Material & { opacity: number }; o: number }; o: number }
+export type Proyector = (x: number, y: number, alto: number) => { x: number; y: number };
+interface Opciones { alArea(id: string): void; alEscalera(): void; alTocar(piso: number): void; alSenalar(piso: number | null): void }
 
 const aForma = (r: Punto[]) => new THREE.Shape(r.map(([x, y]) => new THREE.Vector2((x - W / 2) * S, (H / 2 - y) * S)));
 
@@ -47,7 +51,7 @@ export class Escena {
   private bajo!: Nivel;
   private opacos: THREE.Mesh[] = [];
   private tocables: THREE.Mesh[] = [];
-  private cam: Camara = { r: 60, t: -2.02, f: 1.1, y: 6, dx: 0 };
+  private cam: Camara = { r: 60, t: -2.02, f: 1.1, y: 6, dx: 0, dy: 0, x: 0, z: 0 };
   private animando = false;
   private activa = true;
   private sucia = true;
@@ -58,6 +62,12 @@ export class Escena {
   private limpiar: (() => void)[] = [];
   private giro = false;
   private enPortal = false;
+  private planta: Nivel | null = null;
+  private sobreZona: string | null = null;
+  private area: string | null = null;
+  private reflejo!: THREE.Group;
+  /** Se llama tras cada cuadro de la maqueta para recolocar los rótulos HTML. */
+  alPintar: ((p: Proyector, cerca: boolean) => void) | null = null;
 
   constructor(private lienzo: HTMLCanvasElement, pisos: Piso[], areas: Area[], private op: Opciones) {
     this.r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: "high-performance" });
@@ -80,8 +90,9 @@ export class Escena {
       if (!this.animando) {
         this.ctl.autoRotate = this.giro && !this.quieto;
         if (this.ctl.update()) this.sucia = true;
+        if (this.planta) this.limitar();
       }
-      if (this.sucia) { this.sucia = false; this.r.render(this.s, this.c); }
+      if (this.sucia) { this.sucia = false; this.r.render(this.s, this.c); this.rotular(); }
     };
     bucle();
   }
@@ -102,6 +113,7 @@ export class Escena {
     const gTorre = new THREE.BoxGeometry(1.25, ALTO, 1.1);
 
     const raiz = new THREE.Group(), reflejo = new THREE.Group();
+    this.reflejo = reflejo;
     reflejo.scale.y = -1;
     this.s.add(raiz, reflejo);
     const PENDIENTE: Piso = { id: 0, nombre: "", estado: "pendiente", plano: null, ancho: W, alto: H };
@@ -143,18 +155,55 @@ export class Escena {
       const espejo = grupo.clone();
       espejo.traverse((o) => { o.castShadow = false; });
 
-      const geo = geometria(piso.plano);
+      const zonas: Zona[] = [], geo = geometria(piso.plano);
+      let escalera: THREE.Object3D | undefined;
+      const punto = (x: number, y: number) => [(x - W / 2) * S, (y - H / 2) * S] as const;
       if (geo) {
-        const muros = new THREE.Mesh(extruir(formas(leerAnillos(geo.muros)), 0.62, LOSA), mat(1, { color: 0xffffff, emissive: 0x555555 }));
-        const macizos = formas(leerAnillos(geo.macizos)).filter((f) => Math.abs(THREE.ShapeUtils.area(f.getPoints())) > 0.12);
-        muros.castShadow = true;
-        interior.add(muros, new THREE.Mesh(extruir(macizos, 0.58, LOSA), mat(1, { color: 0x6a6a6a })));
+        const MURO = 0.5, BLOQUE = 0.34, volumenes = leerAnillos(geo.bloques);
+        const muros = new THREE.Mesh(extruir(formas(leerAnillos(geo.muros)), MURO, LOSA), mat(1, { color: 0xffffff, emissive: 0x555555 }));
+        const macizos = new THREE.Mesh(extruir(formas(volumenes), BLOQUE, LOSA), mat(1, { color: 0x6a6a6a }));
+        const muebles = new THREE.Mesh(extruir(formas(leerAnillos(geo.mobiliario).filter((x) => Math.abs(THREE.ShapeUtils.area(aForma(x).getPoints())) < 0.32)), 0.16, LOSA), mat(1, { color: 0x9b9b9b }));
+        for (const m of [muros, macizos, muebles]) m.castShadow = m.receiveShadow = true;
+        interior.add(muros, macizos, muebles);
+
+        // Señalética plana: sobre el suelo o sobre el bloque que la contiene.
+        const plano = (f: THREE.Shape[], y: number, m: THREE.Material) => {
+          if (f.length) interior.add(new THREE.Mesh(new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2).translate(0, y, 0), m));
+        };
+        for (const k of Object.keys(SENAL) as (keyof typeof SENAL)[]) {
+          const anillos = leerAnillos(geo.iconos[k]).filter((x) => { const [px, py] = centro(x); return Math.hypot(px - CARACOL.x, py - CARACOL.y) > 95; });
+          const arriba = (x: Punto[]) => volumenes.some((v) => dentro(centro(x), v));
+          const m = mat(1, { color: SENAL[k], emissive: SENAL[k], emissiveIntensity: 0.55 });
+          plano(formas(anillos.filter(arriba)), LOSA + BLOQUE + 0.012, m);
+          plano(formas(anillos.filter((x) => !arriba(x))), LOSA + 0.03, m);
+        }
+        if (piso.plano === "piso-8") plano(VACIOS.map((v) => aForma(v.split(" ").map((q) => q.split(",").map(Number) as Punto))), LOSA + 0.006, mat(1, { color: 0x000000 }));
+
+        // Escalera de caracol: sube donde hay un piso encima; en el último baja hacia el inferior.
+        const ultimo = pisos.at(-1)?.id === piso.id, [ex, ez] = punto(CARACOL.x, CARACOL.y), n = 18;
+        escalera = new THREE.Group();
+        const mPeldano = mat(1, { color: 0x007d86, emissive: 0x00585f }), mCanto = mat(1, { color: 0x00dff2, emissive: 0x00a5b4 });
+        for (let i = 0; i < n; i++) {
+          const ini = ((131 + (i * 240) / n) * Math.PI) / 180, fin = ((131 + ((i + 0.93) * 240) / n) * Math.PI) / 180;
+          const f = new THREE.Shape();
+          f.absarc(0, 0, 0.76, -ini, -fin, true); f.absarc(0, 0, 0.23, -fin, -ini, false);
+          const g = new THREE.ExtrudeGeometry(f, { depth: 0.045, bevelEnabled: false, curveSegments: 4 }).rotateX(-Math.PI / 2);
+          const paso = new THREE.Mesh(g, [mPeldano, mCanto]);
+          paso.position.set(ex, LOSA + (ultimo ? 0.02 + (0.2 * i) / n : 0.04 + (0.85 * i) / n), ez);
+          paso.castShadow = true; paso.userData.escalera = true;
+          escalera.add(paso);
+        }
+        interior.add(escalera);
       }
       for (const a of areas) if (a.pisoId === piso.id && a.zona.length > 2) {
-        const es = a.tipo === "area", k = COLORES[a.color].borde, alto = es ? 0.36 : a.tipo === "estudio" ? 0.12 : 0.05;
-        const m = new THREE.Mesh(extruir([aForma(a.zona)], alto, LOSA), mat(es ? 1 : a.tipo === "estudio" ? 0.6 : 0.3, es ? { color: k, emissive: k, emissiveIntensity: 0.25 } : { color: k }));
-        m.castShadow = es;
-        interior.add(m);
+        const es = a.tipo === "area", k = es && a.color === "crema" ? "#7d7c5e" : COLORES[a.color].borde, alto = es ? 0.28 : a.tipo === "servicio" ? 0.36 : 0.02;
+        const o = es ? 1 : a.tipo === "estudio" ? 0.22 : a.tipo === "servicio" ? 0 : 0.06;
+        const m = mat(o, { color: k, emissive: k, emissiveIntensity: 0.25, depthWrite: es });
+        const malla = new THREE.Mesh(extruir([aForma(a.zona)], alto, LOSA), m);
+        malla.castShadow = malla.receiveShadow = es;
+        malla.userData.area = a.id;
+        interior.add(malla);
+        zonas.push({ id: a.id, tipo: a.tipo, x: a.x, y: a.y, alto: LOSA + alto, malla, mat: m, entrada: mats.at(-1)!, o });
         const logo = logoDe(piso.plano, a.id);
         if (logo) interior.add(new THREE.Mesh(new THREE.ShapeGeometry(formas(leerAnillos(logo))).rotateX(-Math.PI / 2).translate(0, LOSA + alto + 0.015, 0), mat(1, { color: 0xffffff, emissive: 0x999999 })));
       }
@@ -162,7 +211,7 @@ export class Escena {
       grupo.add(interior);
       raiz.add(grupo); reflejo.add(espejo);
       grupo.position.y = espejo.position.y = base;
-      return { piso, grupo, espejo, base, desfase: 0, opacidad: 1, mats, borde, fachada, interior, piel: 1 };
+      return { piso, grupo, espejo, base, desfase: 0, opacidad: 1, mats, borde, fachada, interior, piel: 1, zonas, escalera };
     };
 
     // Solo los pisos del recorrido se pueden elegir; las plantas inferiores completan el edificio.
@@ -258,6 +307,12 @@ export class Escena {
       rayo.setFromCamera(v, this.c);
       return (rayo.intersectObjects([...this.tocables, ...this.opacos], false)[0]?.object.userData.piso as number) || null;
     };
+    const tocado = (e: PointerEvent) => {
+      buscar(e);
+      const n = this.planta!, o: THREE.Object3D[] = n.zonas.map((z) => z.malla);
+      if (n.escalera) o.push(n.escalera);
+      return rayo.intersectObjects(o, true)[0]?.object.userData;
+    };
     const on = <K extends keyof HTMLElementEventMap>(t: K, f: (e: HTMLElementEventMap[K]) => void) => {
       el.addEventListener(t, f); this.limpiar.push(() => el.removeEventListener(t, f));
     };
@@ -267,11 +322,22 @@ export class Escena {
     on("pointerup", (e) => {
       const i = ini; ini = null;
       if (!i || i.id !== e.pointerId || this.animando || Math.hypot(e.clientX - i.x, e.clientY - i.y) > 8) return;
+      if (this.planta) {
+        const u = tocado(e);
+        if (u?.area) this.op.alArea(u.area as string); else if (u?.escalera) this.op.alEscalera();
+        return;
+      }
       const p = buscar(e);
       if (p !== null) this.op.alTocar(p);
     });
     on("pointermove", (e) => {
       if (e.pointerType !== "mouse" || e.buttons || this.animando) return;
+      if (this.planta) {
+        const u = tocado(e), z = (u?.area as string) ?? null;
+        el.style.cursor = u ? "pointer" : "grab";
+        if (z !== this.sobreZona) { this.sobreZona = z; this.resaltar(); }
+        return;
+      }
       const p = buscar(e);
       if (p !== this.sobre) { this.senalar(p); this.op.alSenalar(p); el.style.cursor = p === null ? "grab" : "pointer"; }
     });
@@ -282,6 +348,7 @@ export class Escena {
       const w = el.clientWidth, cambia = Math.abs(w - ancho) > 1; // la barra del navegador móvil solo cambia el alto
       ancho = w;
       if (this.enPortal) this.portal();
+      else if (this.planta) { if (cambia && !this.animando) { Object.assign(this.cam, this.encuadre()); this.colocar(); } }
       else if (cambia && !this.animando) { this.leer(); this.cam.r = this.vista().r * (this.sel === null ? 1 : this.vista().cerca); this.cam.dx = this.vista().dx; this.colocar(); }
     });
     ro.observe(el.parentElement!);
@@ -301,28 +368,29 @@ export class Escena {
     const t = Math.tan((FOV * Math.PI) / 360), alto = this.techo.base + 7;
     const r = Math.max((alto + 7.5) / (2 * t), 24 / (2 * t * this.c.aspect));
     // En escritorio el edificio cede sitio al texto de la izquierda.
-    return { r, y: alto * 0.42, dx: this.movil ? 0 : 0.11, cerca: this.movil ? 0.95 : 0.8 };
+    return { r, y: alto * 0.42, dx: this.movil ? 0 : 0.11, dy: this.movil ? 0.07 : 0, cerca: this.movil ? 0.95 : 0.8 };
   }
   private get movil() { return this.lienzo.clientWidth < 760; }
   private colocar() {
-    const { r, t, f, y, dx } = this.cam, w = this.lienzo.clientWidth || 1, h = this.lienzo.clientHeight || 1;
+    const { r, t, f, y, dx, dy, x, z } = this.cam, w = this.lienzo.clientWidth || 1, h = this.lienzo.clientHeight || 1;
     // En móvil la ficha inferior tapa parte del lienzo: el edificio se desplaza hacia arriba.
-    this.c.setViewOffset(w, h, -w * dx, this.movil && !this.enPortal && f > 0.1 ? h * 0.07 : 0, w, h);
-    this.ctl.target.set(0, y, 0);
+    this.c.setViewOffset(w, h, -w * dx, h * dy, w, h);
+    this.ctl.target.set(x, y, z);
     this.c.position.setFromSpherical(new THREE.Spherical(r, Math.max(f, 0.0001), t)).add(this.ctl.target);
     this.c.lookAt(this.ctl.target);
     const v = this.vista().r;
-    this.ctl.minDistance = v * 0.3; this.ctl.maxDistance = v * 1.35;
+    this.ctl.minDistance = this.planta ? 7 : v * 0.3; this.ctl.maxDistance = this.planta ? this.lejos * 1.35 : v * 1.35;
     this.sucia = true;
   }
   private leer() {
     const e = new THREE.Spherical().setFromVector3(this.c.position.clone().sub(this.ctl.target));
-    Object.assign(this.cam, { r: e.radius, t: e.theta, f: e.phi, y: this.ctl.target.y });
+    Object.assign(this.cam, { r: e.radius, t: e.theta, f: e.phi, y: this.ctl.target.y, x: this.ctl.target.x, z: this.ctl.target.z });
   }
-  private volar(a: Partial<Camara>, dur = 1.3, ease = "power3.inOut") {
+  private volar(a: Partial<Camara>, dur = 1.3, ease = "power3.inOut", vueltas = 0) {
     this.enPortal = false;
     if (!this.animando) this.leer();
     if (a.t !== undefined) a.t += Math.round((this.cam.t - a.t) / (2 * Math.PI)) * 2 * Math.PI;
+    this.cam.t -= vueltas * 2 * Math.PI;
     this.animando = true; this.ctl.enabled = false;
     gsap.killTweensOf(this.cam);
     return new Promise<void>((ok) => {
@@ -340,7 +408,7 @@ export class Escena {
         n.grupo.position.y = n.espejo.position.y = n.base + n.desfase;
         n.mats.forEach(({ m, o }) => { m.opacity = o * n.opacidad; });
         n.fachada.forEach((m) => { m.opacity = n.opacidad * n.piel; m.depthWrite = m.opacity > 0.9; });
-        n.interior.visible = n.piel < 0.98 && n.opacidad > 0.5;
+        n.interior.visible = n.piel < 0.98 && n.opacidad > 0.02;
         n.grupo.visible = n.espejo.visible = n.opacidad > 0.01;
         this.sucia = true;
       },
@@ -360,23 +428,25 @@ export class Escena {
 
   /** Vista del portal: el horizonte parte la pantalla y el edificio se ve con su reflejo. */
   portal() {
+    this.salirDePlanta();
     this.enPortal = true;
     const { r } = this.vista();
     gsap.killTweensOf(this.cam);
     this.animando = false; this.ctl.enabled = false; this.giro = false;
-    Object.assign(this.cam, { r: r * 1.25, t: CARA, f: 1.55, y: 0.6, dx: 0 });
+    Object.assign(this.cam, { r: r * 1.25, t: CARA, f: 1.55, y: 0.6, dx: 0, dy: 0, x: 0, z: 0 });
     this.colocar();
     this.animando = true;
   }
-  entrar() { const v = this.vista(); this.giro = true; return this.volar({ r: v.r, y: v.y, dx: v.dx, f: 1.12, t: CARA }, 2.2); }
+  entrar() { this.salirDePlanta(); const v = this.vista(); this.giro = true; return this.volar({ r: v.r, y: v.y, dx: v.dx, dy: v.dy, x: 0, z: 0, f: 1.12, t: CARA }, 2.2); }
 
   seleccionar(p: number | null) {
+    this.salirDePlanta();
     this.sel = p;
     this.pintar();
     const i = this.niveles.findIndex((n) => n.piso.id === p), v = this.vista();
     if (i < 0) {
       [this.bajo, ...this.niveles, this.techo].forEach((n) => this.mover(n, 0, 1));
-      return this.volar({ r: v.r, y: v.y, dx: v.dx, f: 1.12 });
+      return this.volar({ r: v.r, y: v.y, dx: v.dx, dy: v.dy, x: 0, z: 0, f: 1.12 });
     }
     this.giro = false;
     const alto = this.niveles.length > 1 ? 4.2 : 3;
@@ -384,11 +454,12 @@ export class Escena {
     this.niveles.forEach((n, j) => this.mover(n, j > i ? alto : 0, j > i ? 0.16 : 1, 0.9, j === i ? ver(n) : 1));
     this.mover(this.bajo, 0, 1);
     this.mover(this.techo, alto, 0.16);
-    return this.volar({ r: v.r * v.cerca, dx: v.dx, y: this.niveles[i].base + 0.4, f: 0.86 });
+    return this.volar({ r: v.r * v.cerca, dx: v.dx, dy: v.dy, x: 0, z: 0, y: this.niveles[i].base + 0.4, f: 0.86 });
   }
 
   /** Desciende hasta la vista cenital, que coincide con la orientación del plano 2D. */
   aPlano(p: number) {
+    this.salirDePlanta();
     this.sel = p; this.pintar(); this.giro = false;
     const i = this.niveles.findIndex((n) => n.piso.id === p);
     if (i < 0) return Promise.resolve();
@@ -396,8 +467,71 @@ export class Escena {
     this.mover(this.bajo, 0, 0, 0.7);
     this.mover(this.techo, 5, 0, 0.7);
     const t = Math.tan((FOV * Math.PI) / 360);
-    return this.volar({ r: Math.max(22 / (2 * t), 14.5 / (2 * t * this.c.aspect)), y: this.niveles[i].base, f: 0, t: 0, dx: 0 }, 1.25);
+    return this.volar({ r: Math.max(22 / (2 * t), 14.5 / (2 * t * this.c.aspect)), y: this.niveles[i].base, f: 0, t: 0, dx: 0, dy: 0, x: 0, z: 0 }, 1.25);
   }
+
+  // ——— Maqueta: un solo piso, con muros levantados y zonas tocables ———
+  private lejos = 60;
+  private encuadre(): Camara {
+    const t = Math.tan((FOV * Math.PI) / 360), w = this.lienzo.clientWidth || 1, h = this.lienzo.clientHeight || 1, movil = this.movil, n = this.planta!;
+    const a = n.zonas.find((z) => z.id === this.area);
+    this.lejos = Math.max(16.6 / (2 * t * (movil ? 0.74 : 0.86)), 12.6 / (2 * t * this.c.aspect * (movil ? 0.84 : 0.8)));
+    const base = { f: 0.58, t: 0, y: n.base };
+    if (!a) return { ...base, r: this.lejos, dx: movil ? 0.05 : 0, dy: movil ? -0.015 : -0.02, x: 0, z: 0.2 };
+    // La zona elegida queda en la parte que la ficha no tapa.
+    return { ...base, r: Math.max(this.lejos * 0.5, 17), dx: movil ? 0 : -200 / w, dy: movil ? 0.27 : 0, x: (a.x - W / 2) * S, z: (a.y - H / 2) * S };
+  }
+  private salirDePlanta() {
+    if (!this.planta) return;
+    this.planta = null; this.area = null; this.sobreZona = null;
+    this.reflejo.visible = true;
+    Object.assign(this.ctl, { enablePan: false, zoomToCursor: false, minPolarAngle: 0.25, maxPolarAngle: 1.52 });
+    this.ctl.mouseButtons.LEFT = THREE.MOUSE.ROTATE; this.ctl.touches.ONE = THREE.TOUCH.ROTATE;
+    this.lienzo.style.cursor = "grab";
+  }
+  /** Muestra un piso como maqueta. `sentido` ≠ 0 llega por la escalera: la cámara gira en espiral. */
+  aPlanta(p: number, area: string | null, sentido = 0) {
+    const i = this.niveles.findIndex((n) => n.piso.id === p), previa = this.planta;
+    if (i < 0) return Promise.resolve();
+    this.sel = p; this.sobre = null; this.pintar(); this.giro = false;
+    this.planta = this.niveles[i]; this.area = area; this.reflejo.visible = false;
+    Object.assign(this.ctl, { enablePan: true, screenSpacePanning: false, minPolarAngle: 0, maxPolarAngle: 1.15 });
+    this.ctl.mouseButtons.LEFT = THREE.MOUSE.PAN; this.ctl.touches.ONE = THREE.TOUCH.PAN;
+    this.niveles.forEach((n, j) => this.mover(n, j > i ? 5 : 0, j === i ? 1 : 0, 0.7, 0));
+    this.mover(this.bajo, 0, 0, 0.7); this.mover(this.techo, 5, 0, 0.7);
+    this.resaltar();
+    return this.volar(this.encuadre(), sentido ? 1.8 : previa ? 1 : 1.4, "power3.inOut", sentido);
+  }
+  enfocar(area: string | null) {
+    if (!this.planta || this.area === area) return;
+    this.area = area; this.resaltar();
+    this.volar(this.encuadre(), 1);
+  }
+  verTodo() { if (this.planta) this.volar(this.encuadre(), 0.7); }
+  private resaltar() {
+    if (!this.planta) return;
+    for (const z of this.planta.zonas) {
+      const sel = z.id === this.area, sob = z.id === this.sobreZona, bloque = z.tipo === "area";
+      z.entrada.o = bloque ? (this.area && !sel ? 0.45 : 1) : sel ? 0.6 : sob ? 0.4 : z.o;
+      z.mat.opacity = z.entrada.o * this.planta.opacidad;
+      z.mat.emissiveIntensity = sel ? 0.75 : sob ? 0.55 : 0.25;
+    }
+    this.sucia = true;
+  }
+  private limitar() {
+    const t = this.ctl.target, x = THREE.MathUtils.clamp(t.x, -6, 6), z = THREE.MathUtils.clamp(t.z, -9, 9), d = new THREE.Vector3(x - t.x, this.planta!.base - t.y, z - t.z);
+    if (d.lengthSq() > 1e-8) { t.add(d); this.c.position.add(d); this.sucia = true; }
+  }
+  private rotular() {
+    if (!this.planta || !this.alPintar) return;
+    const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight, v = new THREE.Vector3(), y0 = this.planta.base + this.planta.desfase;
+    this.alPintar((x, y, alto) => {
+      v.set((x - W / 2) * S, y0 + alto, (y - H / 2) * S).project(this.c);
+      return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    }, this.c.position.distanceTo(this.ctl.target) < (this.movil ? 32 : 40));
+  }
+  alturaDe(id: string) { return this.planta?.zonas.find((z) => z.id === id)?.alto ?? LOSA; }
+  redibujar() { this.sucia = true; }
 
   zoom(k: number) {
     if (this.animando) return;

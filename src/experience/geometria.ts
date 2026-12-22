@@ -5,6 +5,8 @@ import type { Punto } from "@/lib/tipos";
 export interface Geometria {
   ancho: number; alto: number; contorno: string; macizos: string; mobiliario: string; muros: string; escalera: string;
   iconos: Record<"verde" | "cian" | "rosa" | "morado" | "amarillo", string>;
+  /** Volúmenes de la maqueta 3D. */
+  bloques: string;
   /** Logotipos calcados del plano, por ID de área. */
   logos: Record<string, string>;
 }

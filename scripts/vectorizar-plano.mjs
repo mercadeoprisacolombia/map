@@ -123,6 +123,14 @@ for (const [k, r] of Object.entries(P.logos ?? {})) {
   logos[k] = await trazar(c, 128, 4, 0.1, 6, r);
 }
 
+// Bloques macizos (ascensores, baños, ductos) para la maqueta 3D, sin mobiliario ni bordes difuminados.
+let mascara = capa((i, x, y) => ((enTexto(x, y)?.[4] === 88 || (sat[i] > 40 && !enEscalera(x, y)) || (sat[i] <= 40 && lum[i] > 72 && lum[i] < 118)) ? 255 : 0));
+for (const extremo of [Math.min, Math.min, Math.min, Math.max, Math.max, Math.max]) {
+  const m = mascara;
+  mascara = capa((i, x, y) => (x && y && x < W - 1 && y < H - 1 ? extremo(m[i], m[i - 1], m[i + 1], m[i - W], m[i + W]) : 0));
+}
+const bloques = await trazar(mascara, 128, 1500 * 4, 1);
+
 // Contorno del edificio: inunda desde fuera; lo que no se alcanza es interior.
 const fuera = Buffer.alloc(W * H), cola = [0]; fuera[0] = 1;
 while (cola.length) {
@@ -134,7 +142,7 @@ while (cola.length) {
   }
 }
 const contorno = await trazar(capa((i) => (fuera[i] ? 0 : 255)), 128, 5000, 0.6);
-const out = { ancho: W, alto: H, contorno, macizos, mobiliario, muros, escalera, iconos, logos };
+const out = { ancho: W, alto: H, contorno, macizos, mobiliario, muros, escalera, iconos, logos, bloques };
 writeFileSync(`src/data/piso-${numero}.json`, JSON.stringify(out));
 console.log(`Piso ${numero}: ${(JSON.stringify(out).length / 1024).toFixed(0)} KB`);
 }

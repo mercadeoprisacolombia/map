@@ -32,6 +32,8 @@ El recorrido queda en `http://localhost:3000` y el administrador en `/admin` (no
 
 En `/admin` se crean, editan, publican y eliminan áreas; se coloca su punto y se dibuja su zona sobre el plano; se suben fotos, videos y subtítulos `.vtt`; se agregan pisos o se reemplazan sus planos; y se genera el código QR.
 
+Los pisos se exploran como maqueta 3D o plano 2D (botón 3D/2D). Los planos subidos como imagen solo tienen vista 2D: para la maqueta hay que vectorizarlos con el script.
+
 Cada vista tiene dirección propia, útil para imprimir varios QR: `/#edificio`, `/#piso-7`, `/#plano-7`, `/#plano-8`, `/#area-compras`.
 
 Los videos deben ser archivos MP4 o WebM (subidos o por enlace directo). No se admiten enlaces de YouTube.
@@ -50,7 +52,7 @@ Define `SITE_URL` con `https://`: activa la cookie segura y la dirección del QR
 
 ## Estructura
 
-- `src/experience/`: recorrido público. `escena.ts` es el edificio (Three.js), `fachada.ts` sus texturas, `Plano.tsx` el plano SVG, `ruta.ts` la navegación.
+- `src/experience/`: recorrido público. `escena.ts` es el edificio (Three.js), `fachada.ts` sus texturas, `Plano.tsx` el plano 2D y `Etiquetas.tsx` los rótulos de la maqueta 3D, `ruta.ts` la navegación.
 - `src/admin/` y `src/app/api/admin/`: administrador y su API protegida.
 - `src/lib/`: base de datos, sesiones, validación y archivos.
 - `src/data/`: contenido inicial y geometría de los pisos 7 y 8, generada desde los PNG con `npm run plano:vectorizar`.

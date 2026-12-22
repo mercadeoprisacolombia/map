@@ -10,7 +10,7 @@ import { PlanoBase } from "./PlanoBase";
 interface Props { piso: Piso; areas: Area[]; sel: string | null; visitadas: Set<string>; pisos: Piso[]; giro: number; alElegir(id: string): void; alSubir(piso: Piso): void }
 
 /** Parte un nombre en líneas cortas para que quepa bajo su punto. */
-function lineas(a: Area) {
+export function lineas(a: Area) {
   const t = (a.representante && a.tipo === "oficina" ? a.representante : a.nombre.split(" · ")[0]).toUpperCase();
   const r: string[] = [];
   for (const w of t.split(/\s+/)) {

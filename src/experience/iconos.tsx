@@ -2,6 +2,8 @@ const T: Record<string, string> = {
   buscar: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5",
   cerrar: "M5 5l14 14M19 5L5 19",
   volver: "M10 5l-7 7 7 7M3 12h18",
+  sube: "M5 15l7-7 7 7",
+  baja: "M5 9l7 7 7-7",
   mas: "M12 5v14M5 12h14",
   menos: "M5 12h14",
   girarI: "M4 12a8 8 0 1 0 3-6.2M7 2v4h4",
