@@ -52,7 +52,7 @@ export function Administrador({ dentro: d0 }: { dentro: boolean }) {
   return (
     <div className="admin">
       <nav>
-        <strong>Dimensión Espejo</strong>
+        <strong>Universo PRISA</strong>
         {([["areas", "Áreas"], ["pisos", "Pisos"], ["ajustes", "Marca y QR"]] as const).map(([k, t]) => <button key={k} aria-current={vista === k ? "page" : undefined} disabled={!!edita} onClick={() => setVista(k)}>{t}</button>)}
         <a href="/" target="_blank" rel="noreferrer">Ver el recorrido</a>
         <button onClick={async () => { await api("salir", "POST").catch(() => {}); setDatos(null); setDentro(false); }}>Salir</button>

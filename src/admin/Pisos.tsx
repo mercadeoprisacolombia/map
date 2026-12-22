@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Contenido, Piso } from "@/lib/tipos";
+import { geometria } from "@/experience/geometria";
 import { api } from "./api";
 import { Archivo } from "./Archivo";
 
@@ -16,7 +17,7 @@ function FilaPiso({ p, nuevo, areas, hecho }: { p: Piso; nuevo?: boolean; areas:
   const hacer = async (f: () => Promise<unknown>, m: string) => { setError(""); try { await f(); hecho(m); } catch (e) { setError((e as Error).message); } };
   const guardar = () => hacer(async () => {
     // Las coordenadas de las áreas usan las medidas del plano: se leen del propio archivo.
-    const m = v.plano && v.plano !== "piso-7" ? await medir(v.plano) : v.plano === "piso-7" ? { ancho: 1350, alto: 1920 } : {};
+    const m = v.plano && !geometria(v.plano) ? await medir(v.plano) : v.plano ? { ancho: 1350, alto: 1920 } : {};
     await api(nuevo ? "pisos" : `pisos/${v.id}`, nuevo ? "POST" : "PUT", { ...v, ...m });
   }, `${v.nombre}: cambios guardados.`);
   return (
@@ -29,9 +30,9 @@ function FilaPiso({ p, nuevo, areas, hecho }: { p: Piso; nuevo?: boolean; areas:
             <div className="campo"><label htmlFor={`m${p.id}`}>Nombre</label><input id={`m${p.id}`} value={v.nombre} onChange={(e) => setV({ ...v, nombre: e.target.value })} /></div>
           </div>
           <div className="campo"><label htmlFor={`e${p.id}`}>Estado</label><select id={`e${p.id}`} value={v.estado} onChange={(e) => setV({ ...v, estado: e.target.value as Piso["estado"] })}><option value="pendiente">Pendiente</option><option value="publicado">Publicado</option></select></div>
-          {v.plano === "piso-7" ? <div className="campo"><label>Plano</label><p>Plano vectorial incluido.</p><button type="button" className="btn" onClick={() => setV({ ...v, plano: null })}>Reemplazar plano</button></div>
+          {geometria(v.plano) ? <div className="campo"><label>Plano</label><p>Plano vectorial incluido.</p><button type="button" className="btn" onClick={() => setV({ ...v, plano: null })}>Reemplazar plano</button></div>
             : <Archivo id={`p${p.id}`} etiqueta="Plano" clase="imagen" valor={v.plano} alCambiar={(plano) => setV({ ...v, plano })} ayuda="SVG o PNG con fondo transparente o #313131. Si cambian las medidas, revisa la ubicación de las áreas." />}
-          {p.plano === "piso-7" && v.plano !== "piso-7" && <button type="button" className="btn" onClick={() => setV({ ...v, plano: "piso-7" })}>Restaurar el plano incluido</button>}
+          {geometria(p.plano) && v.plano !== p.plano && <button type="button" className="btn" onClick={() => setV({ ...v, plano: p.plano })}>Restaurar el plano incluido</button>}
           {error && <p className="error" role="alert">{error}</p>}
           <div className="fila">
             <button type="button" className="btn btn-p" onClick={guardar}>{nuevo ? "Crear piso" : "Guardar piso"}</button>

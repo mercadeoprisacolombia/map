@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { COLORES, type Area, type Piso } from "@/lib/tipos";
-import { caja } from "./geometria";
+import { caja, logoDe } from "./geometria";
 import { Icono } from "./iconos";
 import { PlanoBase } from "./PlanoBase";
 import { Video } from "./Video";
@@ -25,14 +25,15 @@ export function Ficha({ area: a, piso, alVolver }: { area: Area; piso: Piso; alV
             <svg viewBox={`${z.x + z.w / 2 - ancho / 2} ${z.y + z.h / 2 - alto / 2} ${ancho} ${alto}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
               <PlanoBase piso={piso} rotulos={false} />
               {a.zona.length > 2 && <polygon points={a.zona.join(" ")} fill={c.fondo} fillOpacity={a.tipo === "oficina" ? 0 : 1} stroke={c.borde} strokeWidth="5" />}
+              {logoDe(piso.plano, a.id) && <path d={logoDe(piso.plano, a.id)} fill="#fff" fillRule="evenodd" />}
             </svg>
             <figcaption>{a.foto ? "La fotografía no se pudo cargar" : "Fotografía pendiente"}</figcaption>
           </>}
       </figure>
       <div className="ficha-cuerpo">
         <header>
-          <h2 ref={titulo} tabIndex={-1}>{a.nombre}</h2>
-          <p className="tenue">{piso.nombre}</p>
+          <h2 ref={titulo} tabIndex={-1}>{a.nombre.split(" · Costado")[0]}</h2>
+          <p className="tenue">{piso.nombre}{a.nombre.includes(" · Costado") && `, ${a.nombre.split(" · ")[1].toLowerCase()}`}</p>
         </header>
         <section>
           <h3>Qué hace</h3>

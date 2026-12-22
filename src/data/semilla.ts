@@ -1,6 +1,6 @@
 import type { Area, Color, Contenido, Piso, Punto } from "@/lib/tipos";
 
-// Zonas y nombres leídos del plano entregado del Piso 7. Lo que el plano no dice
+// Zonas y nombres leídos de los planos entregados de los pisos 7 y 8. Lo que el plano no dice
 // (funciones, cargos, representantes) se deja vacío: nada aquí es inventado.
 const VIDEO = "/demo/video-demo.mp4", SUBS = "/demo/subtitulos-demo.vtt";
 
@@ -14,12 +14,14 @@ const oficina = (id: string, persona: string | null, x: number, y: number, zona:
 });
 const rect = (a: number, b: number, c: number, d: number): Punto[] => [[a, b], [c, b], [c, d], [a, d]];
 
-export const pisos: Piso[] = [7, 6, 5, 4, 3, 2, 1].map((n) => ({
-  id: n, nombre: `Piso ${n}`, estado: n === 7 ? "publicado" : "pendiente",
-  plano: n === 7 ? "piso-7" : null, ancho: 1350, alto: 1920,
+export const pisos: Piso[] = [8, 7, 6].map((n) => ({
+  id: n, nombre: `Piso ${n}`, estado: n >= 7 ? "publicado" : "pendiente",
+  plano: n >= 7 ? `piso-${n}` : null, ancho: 1350, alto: 1920,
 }));
 
-export const areas: Area[] = [
+const enPiso = (pisoId: number, l: Area[]) => l.map((a) => ({ ...a, pisoId }));
+
+const piso7: Area[] = [
   area("compras", "Compras", "esmeralda", 431, 410, [[356, 305], [572, 388], [507, 558], [291, 476]]),
   area("financiera", "Financiera", "magenta", 361, 602, [[286, 497], [501, 579], [436, 749], [221, 666]]),
   area("audiovisual", "Audiovisual", "violeta", 310, 1236, rect(182, 1148, 439, 1367)),
@@ -52,6 +54,36 @@ export const areas: Area[] = [
   oficina("sin-identificar-10", null, 1123, 1610, [[1030, 1571], [1085, 1560], [1147, 1528], [1217, 1576], [1217, 1656], [1030, 1656]], "azul", "Espacio azul sin identificar 2"),
   oficina("sin-identificar-11", null, 1220, 1500, [[1194, 1416], [1258, 1416], [1258, 1574], [1218, 1574], [1149, 1527], [1182, 1480]], "azul", "Espacio azul sin identificar 3"),
 ];
+
+const piso8 = enPiso(8, [
+  area("servicio-informativo-izquierda", "Servicio Informativo · Costado izquierdo", "naranja", 456, 412, [[355, 332], [601, 406], [557, 552], [311, 479]]),
+  area("focus", "Focus", "violeta", 406, 590, [[305, 492], [551, 566], [507, 711], [261, 638]]),
+  area("digital-musicales", "Digital Musicales", "lima", 358, 745, [[258, 657], [503, 731], [460, 877], [213, 803]]),
+  area("audiencias-servicio-informativo-digital", "Audiencias / Servicio Informativo Digital", "lima", 252, 950, [[206, 843], [359, 891], [327, 1030], [372, 1070], [340, 1166], [166, 1136], [164, 985]]),
+  area("servicio-informativo-derecha", "Servicio Informativo · Costado derecho", "rojo", 1128, 520, rect(1025, 388, 1231, 704)),
+  area("deportes", "Deportes", "rojo", 1128, 758, rect(1025, 722, 1231, 821)),
+  // Emisoras y marcas: el punto se aparta para dejar ver su logotipo.
+  area("caracol-radio-derecha", "Caracol Radio · Costado derecho", "rojo", 1130, 1000, [[1012, 861], [1256, 861], [1256, 977], [1222, 977], [1127, 1049], [1105, 1034], [1075, 1026], [1045, 1027], [1021, 1034], [1014, 960]]),
+  area("los-40", "LOS40", "lima", 925, 1000, [[818, 966], [961, 966], [947, 1115], [818, 1111]]),
+  area("tropicana", "Tropicana", "ocre", 286, 1323, [[115, 1297], [312, 1297], [291, 1405], [113, 1410]]),
+  area("besame", "Bésame", "granate", 136, 1437, [[113, 1413], [290, 1408], [278, 1508], [117, 1517]]),
+  area("radio-acktiva", "Radio Acktiva", "magenta", 258, 1531, [[118, 1521], [277, 1512], [277, 1612], [126, 1626]]),
+  area("caracol-radio-izquierda", "Caracol Radio · Costado izquierdo", "rojo", 196, 1735, [[126, 1631], [279, 1616], [291, 1645], [312, 1664], [197, 1793], [141, 1748]]),
+  area("radio-santa-fe", "La 1070 AM Radio Santa Fe", "esmeralda", 408, 1690, [[370, 1672], [390, 1664], [410, 1648], [582, 1764], [584, 1776], [379, 1809]]),
+  area("as", "AS", "rojo", 1078, 1636, [[984, 1553], [1022, 1557], [1062, 1550], [1122, 1655], [937, 1655], [940, 1604]]),
+
+  oficina("oficina-stiven-arce", "Stiven Arce", 424, 190, [[397, 121], [526, 172], [471, 291], [430, 263], [397, 236], [352, 223]]),
+  oficina("oficina-gustavo-jaramillo", "Gustavo Jaramillo", 545, 245, [[528, 173], [616, 207], [558, 333], [515, 314], [473, 291]]),
+  oficina("oficina-jhon-cepeda", "Jhon Cepeda", 696, 480, [[622, 518], [650, 478], [690, 445], [730, 424], [769, 414], [762, 459], [732, 541]]),
+  oficina("oficina-vicente-moros", "Vicente Moros", 664, 578, [[620, 521], [732, 543], [709, 635], [599, 606]]),
+  oficina("oficina-sebastian-garcia", "Sebastian Garcia", 640, 668, [[598, 609], [708, 638], [698, 732], [574, 697]]),
+  oficina("oficina-camilo-ramirez", "Camilo Ramirez", 622, 762, [[572, 700], [698, 734], [685, 827], [550, 799]]),
+  oficina("oficina-carlos-montoya", "Carlos Montoya", 600, 862, [[549, 803], [684, 830], [671, 919], [600, 918], [525, 911]]),
+  oficina("oficina-paulo-munoz", "Paulo Muñoz", 826, 752, [[774, 712], [879, 712], [879, 794], [757, 794]]),
+  oficina("oficina-felipe-reyes", "Felipe Reyes", 490, 1240, [[436, 1201], [551, 1201], [551, 1290], [412, 1290]]),
+]);
+
+export const areas: Area[] = [...piso7, ...piso8];
 
 export const semilla: Contenido = { pisos, areas, ajustes: { logo: null } };
 /** Lo que ve el público. */

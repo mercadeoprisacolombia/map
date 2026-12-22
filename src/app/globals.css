@@ -1,4 +1,4 @@
-/* Paleta tomada del plano del Piso 7: grafito, muros blancos, grises de mobiliario y amarillo de entrada. */
+/* Paleta tomada de los planos: grafito, muros blancos, grises de mobiliario y amarillo de entrada. */
 :root {
   color-scheme: dark;
   --fondo: #313131; --panel: #3e3e3e; --macizo: #565656; --linea: #646464; --gris: #939393; --tenue: #c9c9c9; --blanco: #fff; --entrada: #ffff51;
@@ -26,7 +26,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .hueco { display: grid; gap: 6px; justify-items: start; padding: 22px; border: 2px dashed var(--linea); color: var(--tenue); font-size: 15px; }
 .hueco strong { color: var(--blanco); } .hueco .btn { margin-top: 8px; }
 .logo { display: block; height: 34px; width: auto; max-width: 180px; object-fit: contain; } .logo-g { height: clamp(56px, 11vh, 110px); max-width: 70vw; }
-.nombre { font-weight: 850; font-size: 15px; line-height: 1.05; white-space: nowrap; } .nombre-g { font-size: clamp(18px, 2.2vw, 26px); }
+.nombre { font-weight: 850; font-size: 17px; line-height: 1.05; white-space: nowrap; } .nombre-g { font-size: clamp(26px, 3.4vw, 44px); }
 
 .exp { position: fixed; inset: 0; overflow: hidden; background: var(--fondo); user-select: none; -webkit-user-select: none; }
 
@@ -64,7 +64,7 @@ h1.frase { padding-bottom: .06em; }
 .cabecera nav > span { overflow: hidden; text-overflow: ellipsis; }
 .cab-dir { margin-left: auto; } .cab-dir small { font-size: 13px; font-weight: 600; color: var(--tenue); font-variant-numeric: tabular-nums; }
 .ascensor { position: absolute; z-index: 9; left: 20px; top: 50%; translate: 0 -50%; display: grid; gap: 2px; }
-.ascensor button { width: 48px; height: 46px; background: var(--macizo); font-weight: 850; font-size: 18px; transition: background .2s, color .2s; }
+.ascensor button { width: 56px; height: 56px; background: var(--macizo); font-weight: 850; font-size: 22px; transition: background .2s, color .2s; }
 .ascensor .pendiente { background: var(--panel); color: #a8a8a8; font-weight: 600; }
 .ascensor [data-sobre], .ascensor button:hover { background: #6d6d6d; color: #fff; }
 .ascensor button[aria-current] { background: var(--entrada); color: #222; }
@@ -80,7 +80,9 @@ h1.frase { padding-bottom: .06em; }
 .zona.area:hover { fill: var(--b); } .zona.oficina:hover { fill-opacity: .16; }
 .zona.area.sel { fill: var(--b); stroke: #fff; } .zona.oficina.sel { fill-opacity: .28; stroke-opacity: 1; }
 .con-sel .zona:not(.sel) { opacity: .45; } .con-sel .punto:not(.sel) { opacity: .5; }
-.punto { transform: scale(var(--p, 1)); cursor: pointer; transition: opacity .4s; }
+.marca { fill: #fff; pointer-events: none; transition: opacity .4s; } .con-sel .marca:not(.sel) { opacity: .5; }
+.con-logo { --e: .62; } .con-logo text, .con-logo .onda { display: none; }
+.punto { transform: scale(calc(var(--p, 1) * var(--e, 1))); cursor: pointer; transition: opacity .4s; }
 .punto:focus { outline: none; } .punto:focus-visible .toque { stroke: var(--entrada); stroke-width: 2; }
 .toque { fill: transparent; }
 .disco { fill: var(--b); stroke: #fff; stroke-width: 2; transition: r .25s; } .oficina .disco { r: 6px; stroke: #313131; }
@@ -141,7 +143,7 @@ progress { appearance: none; display: block; width: 100%; height: 6px; border: 0
 @media (max-width: 759px) {
   .cabecera { flex-wrap: wrap; gap: 0 12px; padding: calc(10px + var(--st)) 14px 0; }
   .cabecera nav { order: 3; width: 100%; } .cab-dir { padding: 0 14px; }
-  .ascensor { left: 10px; top: 46%; } .ascensor button { width: 42px; height: 44px; font-size: 16px; }
+  .ascensor { left: 10px; top: 46%; } .ascensor button { width: 44px; height: 50px; font-size: 18px; }
   .v-plano .ascensor { top: 50%; }
   .mandos { right: 10px; bottom: calc(14px + var(--sb)); } .plano .mandos { grid-auto-flow: column; }
   .edificio .mandos { bottom: auto; top: 46%; translate: 0 -50%; }

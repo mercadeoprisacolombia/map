@@ -85,7 +85,7 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
       {listo && ruta.vista !== "portal" && (
         <>
           <header className="cabecera">
-            <button className="cab-marca" onClick={() => ir({})} aria-label="Dimensión Espejo, volver al edificio"><Marca logo={ajustes.logo} /></button>
+            <button className="cab-marca" onClick={() => ir({})} aria-label="Universo PRISA, volver al edificio"><Marca logo={ajustes.logo} /></button>
             <nav aria-label="Dónde estás">
               <button onClick={() => ir({})} aria-current={!piso ? "page" : undefined}>Edificio</button>
               {piso && <button onClick={() => ir({ vista: ruta.area ? "plano" : ruta.vista, piso: piso.id })} aria-current={!area ? "page" : undefined}>{piso.nombre}</button>}
@@ -110,9 +110,9 @@ export function Experiencia({ contenido }: { contenido: Contenido }) {
                 {piso.estado === "publicado" && <button className="btn btn-p" onClick={() => ir({ vista: "plano", piso: piso.id })}>Explorar el plano</button>}
               </> : <>
                 <h1>Elige un piso</h1>
-                <p>Gira el edificio y toca un nivel. Los pisos en blanco ya se pueden recorrer.</p>
+                <p>Gira el edificio y toca uno de los pisos marcados con una línea blanca.</p>
               </>}
-              <small>Edificio conceptual de demostración. La planta del Piso 7 es la del plano entregado.</small>
+              <small>Recreación inspirada en la fachada real. No está a escala.</small>
             </section>
           )}
         </>

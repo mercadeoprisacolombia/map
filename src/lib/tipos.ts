@@ -1,6 +1,6 @@
 export type Punto = [number, number];
 
-/** Colores tomados del plano original del Piso 7: relleno y borde de cada zona. */
+/** Colores tomados de los planos originales: relleno y borde de cada zona. */
 export const COLORES = {
   esmeralda: { nombre: "Esmeralda", fondo: "#004027", borde: "#009C58" },
   magenta: { nombre: "Magenta", fondo: "#440042", borde: "#9F009E" },
@@ -10,6 +10,8 @@ export const COLORES = {
   ocre: { nombre: "Ocre", fondo: "#413600", borde: "#9E8000" },
   azul: { nombre: "Azul", fondo: "#002941", borde: "#006A9D" },
   naranja: { nombre: "Naranja", fondo: "#441E00", borde: "#A54600" },
+  lima: { nombre: "Lima", fondo: "#313F00", borde: "#7C9A00" },
+  granate: { nombre: "Granate", fondo: "#46001D", borde: "#A8004B" },
   crema: { nombre: "Crema (oficinas)", fondo: "#4A4A4A", borde: "#FFFDA3" },
 } as const;
 export type Color = keyof typeof COLORES;
@@ -18,7 +20,7 @@ export interface Piso {
   id: number;
   nombre: string;
   estado: "publicado" | "pendiente";
-  /** "piso-7" = geometría vectorial incluida; una URL = plano subido; null = sin plano. */
+  /** "piso-7" o "piso-8" = geometría vectorial incluida; una URL = plano subido; null = sin plano. */
   plano: string | null;
   ancho: number;
   alto: number;

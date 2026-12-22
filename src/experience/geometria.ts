@@ -1,10 +1,18 @@
-import datos from "@/data/piso-7.json";
+import p7 from "@/data/piso-7.json";
+import p8 from "@/data/piso-8.json";
 import type { Punto } from "@/lib/tipos";
 
-export const PLANO7 = datos as {
+export interface Geometria {
   ancho: number; alto: number; contorno: string; macizos: string; mobiliario: string; muros: string; escalera: string;
   iconos: Record<"verde" | "cian" | "rosa" | "morado" | "amarillo", string>;
-};
+  /** Logotipos calcados del plano, por ID de área. */
+  logos: Record<string, string>;
+}
+/** Planos vectoriales incluidos. Los demás se suben como imagen desde el administrador. */
+export const PLANOS: Record<string, Geometria> = { "piso-7": p7 as Geometria, "piso-8": p8 as unknown as Geometria };
+export const PLANO7 = PLANOS["piso-7"];
+export const geometria = (plano: string | null): Geometria | undefined => (plano ? PLANOS[plano] : undefined);
+export const logoDe = (plano: string | null, area: string) => geometria(plano)?.logos[area];
 
 export const leerAnillos = (d: string): Punto[][] =>
   d.split("M").filter(Boolean).map((s) => s.replace("Z", "").split("L").map((p) => p.split(" ").map(Number) as Punto));

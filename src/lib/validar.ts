@@ -60,7 +60,7 @@ export function validarPiso(v: unknown): Piso {
   const o = (v ?? {}) as Obj;
   const id = numero(o.id, "El número de piso", -20, 200);
   if (!Number.isInteger(id)) falla("El número de piso debe ser entero.");
-  const plano = o.plano === "piso-7" ? "piso-7" : enlace(o.plano, "Plano", EXT.imagen);
+  const plano = o.plano === "piso-7" || o.plano === "piso-8" ? o.plano : enlace(o.plano, "Plano", EXT.imagen);
   const estado = uno(o.estado, ["publicado", "pendiente"] as const, "El estado");
   if (estado === "publicado" && !plano) falla("Para publicar el piso primero sube su plano.");
   return { id, plano, estado, nombre: texto(o.nombre, "el nombre", 60, true), ancho: numero(o.ancho, "El ancho", 50, 20000), alto: numero(o.alto, "El alto", 50, 20000) };

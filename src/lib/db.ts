@@ -29,7 +29,13 @@ export function db() {
   if (!d.prepare("SELECT 1 FROM ajustes WHERE clave='semilla'").get()) {
     semilla.pisos.forEach(guardarPiso);
     semilla.areas.forEach(guardarArea);
-    d.prepare("INSERT INTO ajustes VALUES ('semilla','1')").run();
+    d.prepare("INSERT INTO ajustes VALUES ('semilla','2')").run();
+  } else if (d.prepare("SELECT 1 FROM ajustes WHERE clave='semilla' AND valor='1'").get()) {
+    // Primera versión: tenía los pisos 1 a 7. Se conserva todo lo editado y se incorpora el piso 8.
+    d.exec("DELETE FROM pisos WHERE id<6 AND plano IS NULL AND id NOT IN (SELECT pisoId FROM areas)");
+    if (!existePiso(8)) guardarPiso(semilla.pisos.find((p) => p.id === 8)!);
+    semilla.areas.filter((a) => a.pisoId === 8 && !existeArea(a.id)).forEach(guardarArea);
+    d.exec("UPDATE ajustes SET valor='2' WHERE clave='semilla'");
   }
   d.exec("COMMIT");
   return d;

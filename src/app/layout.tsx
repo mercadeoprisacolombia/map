@@ -3,8 +3,8 @@ import "@fontsource-variable/montserrat";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Dimensión Espejo",
-  description: "Recorre el edificio de Caracol Radio piso por piso y descubre las áreas que lo hacen posible.",
+  title: "Universo PRISA",
+  description: "Recorre los pisos 6, 7 y 8 del edificio de Caracol Radio y descubre las áreas y emisoras que hay detrás.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#313131" };
 

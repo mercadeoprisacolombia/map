@@ -4,6 +4,6 @@
  */
 export function Marca({ logo, grande }: { logo: string | null; grande?: boolean }) {
   return logo
-    ? <img className={grande ? "logo logo-g" : "logo"} src={logo} alt="Dimensión Espejo" />
-    : <span className={grande ? "nombre nombre-g" : "nombre"}>Dimensión Espejo</span>;
+    ? <img className={grande ? "logo logo-g" : "logo"} src={logo} alt="Universo PRISA" />
+    : <span className={grande ? "nombre nombre-g" : "nombre"}>Universo PRISA</span>;
 }

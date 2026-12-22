@@ -58,13 +58,20 @@ await Promise.all([
     const z = await p.locator(".zona.area").nth(0).boundingBox();
     await p.mouse.click(z.x + z.width / 2, z.y + z.height * 0.25); await p.locator(".ficha").waitFor();
     await p.keyboard.press("Escape"); assert.equal(await p.locator(".ficha").count(), 0);
-    await boton(p, /^Piso 4/).click(); await p.getByText("El plano del Piso 4 aún no está disponible").waitFor();
+    await boton(p, /^Piso 6/).click(); await p.getByText("El plano del Piso 6 aún no está disponible").waitFor();
   }),
   prueba("edificio 3D: tocar un piso y sus mandos", { ...esc, ...calma }, async (p) => {
     await p.goto(`${U}/#edificio`); await boton(p, "Acercar").waitFor(); await p.waitForTimeout(700);
-    await p.locator("canvas").click({ position: { x: 790, y: 560 } });
-    await p.waitForFunction(() => /^#piso-\d$/.test(location.hash));
+    await p.locator("canvas").click({ position: { x: 830, y: 430 } });
+    await p.waitForFunction(() => /^#piso-[678]$/.test(location.hash));
     for (const b of ["Alejar", "Girar a la derecha", "Acercar"]) await boton(p, b).click();
+  }),
+  prueba("piso 8: emisoras, cambio de piso y selector", { ...esc, ...calma }, async (p, foto) => {
+    await p.goto(`${U}/#plano-8`); await p.locator(".plano").waitFor(); await foto("d8-plano8");
+    assert.equal(await p.locator(".ascensor button").count(), 3); assert.equal(await p.locator(".marca").count(), 8);
+    await boton(p, "LOS40", true).click(); await p.getByRole("heading", { name: "LOS40" }).waitFor(); await foto("d9-los40");
+    await boton(p, "Piso 7", true).first().click(); await boton(p, "Compras", true).waitFor();
+    assert.equal(await p.title(), "Universo PRISA");
   }),
   prueba("video: no arranca solo, subtítulos y mandos", { ...esc, ...calma }, async (p, foto) => {
     await p.goto(`${U}/#area-sistemas`); await p.locator(".ficha").waitFor();
@@ -78,14 +85,14 @@ await Promise.all([
   }),
   prueba("directorio: búsqueda, filtro y visitadas", { ...esc, ...calma }, async (p, foto) => {
     await p.goto(`${U}/#area-podcast`); await p.locator(".ficha").waitFor(); await boton(p, /Directorio/).click();
-    const d = p.getByRole("dialog"); await d.getByText("1 de 17 visitadas").waitFor(); await foto("d7-directorio");
+    const d = p.getByRole("dialog"); await d.getByText("1 de 40 visitadas").waitFor(); await foto("d7-directorio");
     await d.getByRole("searchbox").fill("direccion"); assert.equal(await d.locator("li").count(), 1);
     await d.getByRole("searchbox").fill("rrhh"); assert.equal(await d.locator("li").count(), 1);
     await d.getByRole("searchbox").fill("zzz"); await d.getByText("Sin resultados").waitFor(); await boton(d, "Ver todas las áreas").click();
-    await boton(d, "Piso 3", true).click(); await d.getByText("Este piso aún no tiene áreas publicadas").waitFor();
+    await boton(d, "Piso 6", true).click(); await d.getByText("Este piso aún no tiene áreas publicadas").waitFor();
     await boton(d, "Todos").click(); await d.getByRole("searchbox").fill("jorge"); await d.locator("li button").click();
     await p.getByRole("heading", { name: "Oficina de Jorge Lopez" }).waitFor(); await p.getByText("Todavía no hay video").waitFor();
-    await p.reload(); await boton(p, /Directorio/).getByText("2/17").waitFor();
+    await p.reload(); await boton(p, /Directorio/).getByText("2/40").waitFor();
     assert.equal(await p.getByText(/sin identificar/i).count(), 0, "los borradores no se publican");
   }),
   prueba("recorrido táctil en teléfono", movil, async (p, foto) => {
@@ -137,10 +144,10 @@ await prueba("administrador: crear, ubicar, editar y eliminar", { ...esc, ...cal
   await boton(p, /Área de Prueba/).click(); await p.getByLabel("Representante").fill("Persona de prueba"); await boton(p, "Guardar", true).click(); await p.getByText("cambios guardados").first().waitFor();
   await q.reload(); await q.getByText("Persona de prueba").waitFor();
   await boton(p, /Área de Prueba/).click(); await boton(p, "Eliminar área").click(); await boton(p, "Eliminar definitivamente").click(); await p.getByText("área eliminada").waitFor();
-  await boton(p, "Pisos", true).click(); await boton(p, /^3 Piso 3/).click();
-  await p.locator("#p3 ~ .fila input[type=file]").setInputFiles("assets/plano-piso-7/plano-completo.png"); await p.locator("img.previa").waitFor();
-  await p.locator("#e3").selectOption("publicado"); await boton(p, "Guardar piso").click(); await p.getByText("Piso 3: cambios guardados").waitFor();
-  await q.goto(`${U}/#plano-3`); await q.reload(); await q.locator(".plano image").waitFor();
+  await boton(p, "Pisos", true).click(); await boton(p, /^6 Piso 6/).click();
+  await p.locator("#p6 ~ .fila input[type=file]").setInputFiles("assets/plano-piso-7/plano-completo.png"); await p.locator("img.previa").waitFor();
+  await p.locator("#e6").selectOption("publicado"); await boton(p, "Guardar piso").click(); await p.getByText("Piso 6: cambios guardados").waitFor();
+  await q.goto(`${U}/#plano-6`); await q.reload(); await q.locator(".plano image").waitFor();
   await boton(p, "Marca y QR").click(); await p.getByAltText(/Código QR/).waitFor(); await foto("a3-ajustes");
   await boton(p, "Salir").click(); await p.getByLabel("Usuario").waitFor();
 });

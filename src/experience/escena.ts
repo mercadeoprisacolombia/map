@@ -2,15 +2,18 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
 import { COLORES, type Area, type Piso, type Punto } from "@/lib/tipos";
-import { dentro, leerAnillos, PLANO7 } from "./geometria";
+import { cinta, MODULO, texturas, type Tramo } from "./fachada";
+import { dentro, geometria, leerAnillos, logoDe, PLANO7 } from "./geometria";
 
-const S = 0.01, ALTO = 1.9, LOSA = 0.16, FONDO = 0x313131, FOV = 24;
+const S = 0.01, ALTO = 1.25, LOSA = 0.12, CARA = -2.02, FONDO = 0x313131, FOV = 24;
 const { ancho: W, alto: H } = PLANO7;
 
 interface Nivel {
   piso: Piso; grupo: THREE.Group; espejo: THREE.Object3D; base: number; desfase: number; opacidad: number;
   mats: { m: THREE.Material & { opacity: number }; o: number }[];
-  borde: THREE.MeshStandardMaterial; fachada: THREE.MeshStandardMaterial;
+  borde: THREE.MeshStandardMaterial;
+  /** Fachada: se desvanece para mostrar el interior del piso elegido (piel = 0…1). */
+  fachada: THREE.MeshStandardMaterial[]; interior: THREE.Group; piel: number;
 }
 interface Camara { r: number; t: number; f: number; y: number; dx: number }
 interface Opciones { alTocar(piso: number): void; alSenalar(piso: number | null): void }
@@ -41,8 +44,10 @@ export class Escena {
   private ctl: OrbitControls;
   private niveles: Nivel[] = [];
   private techo!: Nivel;
+  private bajo!: Nivel;
+  private opacos: THREE.Mesh[] = [];
   private tocables: THREE.Mesh[] = [];
-  private cam: Camara = { r: 60, t: 0.75, f: 1.1, y: 6, dx: 0 };
+  private cam: Camara = { r: 60, t: -2.02, f: 1.1, y: 6, dx: 0 };
   private animando = false;
   private activa = true;
   private sucia = true;
@@ -82,108 +87,150 @@ export class Escena {
   }
 
   private construir(pisos: Piso[], areas: Area[]) {
-    const contorno = leerAnillos(PLANO7.contorno)[0];
-    const forma = [aForma(contorno)];
-    const gLosa = extruir(forma, LOSA), gLineas = new THREE.EdgesGeometry(gLosa, 25);
-    const gMuros = extruir(formas(leerAnillos(PLANO7.muros)), 0.75, LOSA);
-    const gMacizos = extruir(formas(leerAnillos(PLANO7.macizos)).filter((f) => Math.abs(THREE.ShapeUtils.area(f.getPoints())) > 0.12), 0.7, LOSA);
-    const gNucleo = extruir([aForma([[487, 1112], [962, 1140], [962, 1320], [830, 1430], [487, 1456]]), aForma([[622, 520], [935, 409], [962, 769], [562, 727]])], ALTO - LOSA, LOSA);
+    const anillo = leerAnillos(PLANO7.contorno)[0], pts = anillo.map(([x, y]) => new THREE.Vector2((x - W / 2) * S, (y - H / 2) * S));
+    const gLosa = extruir([aForma(anillo)], LOSA), gLineas = new THREE.EdgesGeometry(gLosa, 25);
+    const muro = (t: Tramo) => cinta(pts, pts, LOSA, ALTO, MODULO[t]);
+    const gVentanas = muro("ventanas"), gLocales = muro("locales"), gTerraza = muro("terraza");
 
-    // Fachada: una cinta vertical a lo largo del contorno real.
-    const pts = contorno.map(([x, y]) => new THREE.Vector2((x - W / 2) * S, (y - H / 2) * S));
-    const pos: number[] = [];
-    pts.forEach((a, i) => {
-      const b = pts[(i + 1) % pts.length], y0 = LOSA, y1 = ALTO;
-      pos.push(a.x, y0, a.y, a.x, y1, a.y, b.x, y0, b.y, b.x, y0, b.y, a.x, y1, a.y, b.x, y1, b.y);
-    });
-    const gFachada = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    gFachada.computeVertexNormals();
-
-    // Montantes a distancia regular sobre el contorno.
-    const mont: THREE.Matrix4[] = [];
-    let resto = 0;
-    pts.forEach((a, i) => {
-      const b = pts[(i + 1) % pts.length], d = a.distanceTo(b), ang = -Math.atan2(b.y - a.y, b.x - a.x);
-      for (let t = resto; t < d; t += 0.62) {
-        const p = a.clone().lerp(b, t / d);
-        mont.push(new THREE.Matrix4().makeRotationY(ang).setPosition(p.x, LOSA + (ALTO - LOSA) / 2, p.y));
-      }
-      resto = (((resto - d) % 0.62) + 0.62) % 0.62;
-    });
-    const gMont = new THREE.BoxGeometry(0.03, ALTO - LOSA, 0.07);
+    // Torre de hormigón en la esquina donde empieza la fachada curva, como en el edificio real.
+    const esquina = new THREE.Vector2((397 - W / 2) * S, (119 - H / 2) * S), tan = new THREE.Vector2(-0.39, 0.92), nor = new THREE.Vector2(-0.92, -0.39);
+    const giroTorre = Math.atan2(nor.x, nor.y);
+    const enCara = (o: THREE.Object3D, a: number, fuera: number, y: number) => {
+      o.position.set(esquina.x + tan.x * a + nor.x * fuera, y, esquina.y + tan.y * a + nor.y * fuera);
+      o.rotation.y = giroTorre;
+    };
+    const gTorre = new THREE.BoxGeometry(1.25, ALTO, 1.1);
 
     const raiz = new THREE.Group(), reflejo = new THREE.Group();
     reflejo.scale.y = -1;
     this.s.add(raiz, reflejo);
+    const PENDIENTE: Piso = { id: 0, nombre: "", estado: "pendiente", plano: null, ancho: W, alto: H };
 
-    const nivel = (piso: Piso, base: number): Nivel => {
-      const grupo = new THREE.Group(), mats: Nivel["mats"] = [];
-      const mat = (color: number | string, o = 1, extra: THREE.MeshStandardMaterialParameters = {}) => {
-        const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, transparent: true, opacity: o, ...extra });
+    const nivel = (piso: Piso, base: number, tramo: Tramo, semilla: number, tocable: boolean, plantas = 1): Nivel => {
+      const grupo = new THREE.Group(), interior = new THREE.Group(), mats: Nivel["mats"] = [], fachada: THREE.MeshStandardMaterial[] = [];
+      const mat = (o = 1, extra: THREE.MeshStandardMaterialParameters = {}) => {
+        const m = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: o, ...extra });
         mats.push({ m, o });
         return m;
       };
-      const con = piso.estado === "publicado", techo = piso.id === Infinity;
-      const borde = mat(con ? 0xffffff : 0x8a8a8a), tapa = mat(techo ? 0x5e5e5e : 0x414141);
-      const losa = new THREE.Mesh(gLosa, [tapa, borde]);
-      losa.receiveShadow = losa.castShadow = true;
-      const linea = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
-      mats.push({ m: linea, o: 0.55 });
-      grupo.add(losa, new THREE.LineSegments(gLineas, linea));
-      const fachada = mat(con ? 0x9fd8e0 : 0x5e5e5e, con ? 0.1 : 0.62, { side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 });
-      losa.userData.piso = piso.id;
-      if (!techo) {
-        const f = new THREE.Mesh(gFachada, fachada);
-        f.userData.piso = piso.id;
-        f.renderOrder = 2;
-        this.tocables.push(f, losa);
-        const im = new THREE.InstancedMesh(gMont, mat(con ? 0xffffff : 0x8a8a8a, con ? 0.55 : 0.75), mont.length);
-        mont.forEach((m, i) => im.setMatrixAt(i, m));
-        grupo.add(f, im);
-        if (piso.plano === "piso-7") {
-          const muros = new THREE.Mesh(gMuros, mat(0xffffff, 1, { emissive: 0x555555 }));
-          muros.castShadow = true;
-          grupo.add(muros, new THREE.Mesh(gMacizos, mat(0x6a6a6a)));
-        } else if (!con) grupo.add(new THREE.Mesh(gNucleo, mat(0x4a4a4a)));
-        for (const a of areas) if (a.pisoId === piso.id && a.zona.length > 2) {
-          const es = a.tipo === "area", k = COLORES[a.color];
-          const g = extruir([aForma(a.zona)], es ? 0.42 : 0.05, LOSA);
-          const m = new THREE.Mesh(g, mat(k.borde, es ? 1 : 0.3, es ? { emissive: k.borde, emissiveIntensity: 0.25 } : {}));
-          m.castShadow = es;
-          grupo.add(m);
-        }
+      const con = tocable && piso.estado === "publicado";
+      const borde = mat(1, { color: con ? 0xffffff : tocable ? 0xc9b3aa : 0x8d4a37 });
+      const piel = (t: Tramo, k: number) => {
+        const [map, emissiveMap] = texturas(t, k);
+        const m = mat(1, { map, emissiveMap, emissive: 0xffffff, emissiveIntensity: tocable ? 0.75 : 0.4, side: THREE.DoubleSide });
+        fachada.push(m);
+        return m;
+      };
+      const mTorre = piel("torre", 1);
+      for (let i = 0; i < plantas; i++) {
+        const y = i * ALTO, t = i === 0 && plantas > 1 ? "locales" : tramo;
+        const losa = new THREE.Mesh(gLosa, [mat(1, { color: tocable ? 0x414141 : 0x6b4438 }), borde]);
+        const f = new THREE.Mesh(t === "locales" ? gLocales : t === "terraza" ? gTerraza : gVentanas, piel(t, semilla + i));
+        const torre = new THREE.Mesh(gTorre, mTorre);
+        enCara(torre, 0.35, -0.42, y + ALTO / 2);
+        losa.position.y = f.position.y = y;
+        losa.receiveShadow = f.castShadow = f.receiveShadow = torre.castShadow = true;
+        losa.userData.piso = f.userData.piso = torre.userData.piso = piso.id;
+        f.renderOrder = torre.renderOrder = 2;
+        if (tocable) this.tocables.push(f, losa, torre); else this.opacos.push(f, torre);
+        grupo.add(losa, f, torre);
+      }
+      if (con) {
+        const linea = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true });
+        mats.push({ m: linea, o: 1 });
+        grupo.add(new THREE.LineSegments(gLineas, linea));
       }
       const espejo = grupo.clone();
       espejo.traverse((o) => { o.castShadow = false; });
+
+      const geo = geometria(piso.plano);
+      if (geo) {
+        const muros = new THREE.Mesh(extruir(formas(leerAnillos(geo.muros)), 0.62, LOSA), mat(1, { color: 0xffffff, emissive: 0x555555 }));
+        const macizos = formas(leerAnillos(geo.macizos)).filter((f) => Math.abs(THREE.ShapeUtils.area(f.getPoints())) > 0.12);
+        muros.castShadow = true;
+        interior.add(muros, new THREE.Mesh(extruir(macizos, 0.58, LOSA), mat(1, { color: 0x6a6a6a })));
+      }
+      for (const a of areas) if (a.pisoId === piso.id && a.zona.length > 2) {
+        const es = a.tipo === "area", k = COLORES[a.color].borde, alto = es ? 0.36 : 0.05;
+        const m = new THREE.Mesh(extruir([aForma(a.zona)], alto, LOSA), mat(es ? 1 : 0.3, es ? { color: k, emissive: k, emissiveIntensity: 0.25 } : { color: k }));
+        m.castShadow = es;
+        interior.add(m);
+        const logo = logoDe(piso.plano, a.id);
+        if (logo) interior.add(new THREE.Mesh(new THREE.ShapeGeometry(formas(leerAnillos(logo))).rotateX(-Math.PI / 2).translate(0, LOSA + alto + 0.015, 0), mat(1, { color: 0xffffff, emissive: 0x999999 })));
+      }
+      interior.visible = false;
+      grupo.add(interior);
       raiz.add(grupo); reflejo.add(espejo);
       grupo.position.y = espejo.position.y = base;
-      return { piso, grupo, espejo, base, desfase: 0, opacidad: 1, mats, borde, fachada };
+      return { piso, grupo, espejo, base, desfase: 0, opacidad: 1, mats, borde, fachada, interior, piel: 1 };
     };
 
-    this.niveles = pisos.map((p, i) => nivel(p, i * ALTO + 0.02));
-    this.techo = nivel({ id: Infinity, nombre: "", estado: "pendiente", plano: null, ancho: W, alto: H }, pisos.length * ALTO + 0.02);
-    // Cubierta: cuarto de máquinas y antena.
-    const caseta = new THREE.MeshStandardMaterial({ color: 0x565656, transparent: true }), blanco = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true });
-    this.techo.mats.push({ m: caseta, o: 1 }, { m: blanco, o: 1 });
+    // Solo los pisos del recorrido se pueden elegir; las plantas inferiores completan el edificio.
+    const bajas = Math.max(1, (pisos[0]?.id ?? 2) - 1);
+    this.bajo = nivel(PENDIENTE, 0.02, "ventanas", 20, false, bajas);
+    this.niveles = pisos.map((p, i) => nivel(p, (bajas + i) * ALTO + 0.02, "ventanas", 40 + p.id, true));
+    this.techo = nivel(PENDIENTE, (bajas + pisos.length) * ALTO + 0.02, "terraza", 60, false);
+
+    // Remate: cubierta inclinada, cuerpo de ladrillo, antenas y parabólica.
     const extra = new THREE.Group();
-    const cubo = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 3.2), caseta);
-    cubo.position.set(0.3, 0.6, 3); cubo.castShadow = true;
-    extra.add(cubo);
-    const tubo = (a: THREE.Vector3, b: THREE.Vector3, g = 0.035) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(g, g, a.distanceTo(b), 6), blanco);
-      m.position.copy(a).lerp(b, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      extra.add(m);
+    const mt = (p: THREE.MeshStandardMaterialParameters) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.85, transparent: true, ...p }); this.techo.mats.push({ m, o: 1 }); return m; };
+    const eje = pts.reduce((s, p) => s.add(p), new THREE.Vector2()).divideScalar(pts.length);
+    const dentroDe = (k: number) => pts.map((p) => p.clone().sub(eje).multiplyScalar(k).add(eje));
+    const [mapC, luzC] = texturas("cubierta", 3), alero = dentroDe(0.985), cumbre = dentroDe(0.86), yC = ALTO + 0.12, yT = yC + 1.15;
+    const cubierta = new THREE.Mesh(cinta(alero, cumbre, yC, yT, MODULO.cubierta), mt({ map: mapC, emissiveMap: luzC, emissive: 0xffffff, emissiveIntensity: 0.4, side: THREE.DoubleSide, roughness: 0.55 }));
+    const plana = (r: THREE.Vector2[], y: number, h: number, m: THREE.Material) => {
+      const f = new THREE.Mesh(extruir([new THREE.Shape(r.map((p) => new THREE.Vector2(p.x, -p.y)))], h, y), m);
+      f.castShadow = f.receiveShadow = true;
+      extra.add(f);
     };
-    const esq = (i: number, h: number) => {
-      const w = 0.5 * (1 - h / 5.2), a = (i * Math.PI) / 2 + Math.PI / 4;
-      return new THREE.Vector3(0.3 + Math.cos(a) * w, 1.05 + h, 3 + Math.sin(a) * w);
+    cubierta.castShadow = cubierta.receiveShadow = true;
+    extra.add(cubierta);
+    plana(pts, ALTO, 0.12, mt({ color: 0x86868a }));
+    plana(cumbre, yT - 0.04, 0.08, mt({ color: 0x5d666c }));
+    const rojo = mt({ color: 0xa4553f }), blanco = mt({ color: 0xf2f2f2, emissive: 0x333333, side: THREE.DoubleSide }), granate = mt({ color: 0xc8443a });
+    const caja = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      c.position.set(x, y + h / 2, z); c.castShadow = c.receiveShadow = true;
+      extra.add(c);
     };
-    for (let i = 0; i < 4; i++) {
-      tubo(esq(i, 0), esq(i, 4.6));
-      for (let h = 0; h < 4.4; h += 0.75) { tubo(esq(i, h), esq(i + 1, h), 0.018); tubo(esq(i, h), esq(i + 1, h + 0.75), 0.018); }
-    }
-    tubo(new THREE.Vector3(0.3, 5.5, 3), new THREE.Vector3(0.3, 7, 3), 0.025);
+    const [cx, cz] = [-0.6, -1.4];
+    caja(3.4, 1.05, 4.6, cx, yT, cz, rojo); caja(1.9, 0.5, 2.2, cx, yT + 1.05, cz - 0.6, rojo);
+    const tubo = (a: THREE.Vector3, b: THREE.Vector3, g: number, m: THREE.Material) => {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(g, g, a.distanceTo(b), 5), m);
+      t.position.copy(a).lerp(b, 0.5);
+      t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      extra.add(t);
+    };
+    const antena = (x: number, z: number, y: number, alto: number) => {
+      const esq = (i: number, h: number) => { const w = 0.3 * (1 - h / (alto * 1.25)), a = (i * Math.PI) / 2; return new THREE.Vector3(x + Math.cos(a) * w, y + h, z + Math.sin(a) * w); };
+      const paso = alto / 8;
+      for (let k = 0; k < 8; k++) for (let i = 0; i < 4; i++) {
+        const m = k % 2 ? granate : blanco;
+        tubo(esq(i, k * paso), esq(i, (k + 1) * paso), 0.028, m); tubo(esq(i, k * paso), esq(i + 1, (k + 1) * paso), 0.015, m);
+      }
+      tubo(new THREE.Vector3(x, y + alto, z), new THREE.Vector3(x, y + alto + 0.9, z), 0.02, blanco);
+    };
+    antena(cx - 0.8, cz - 1.7, yT + 1.05, 3); antena(cx + 0.6, cz - 1.9, yT + 1.05, 2.3);
+    const plato = new THREE.Mesh(new THREE.SphereGeometry(1.5, 28, 10, 0, Math.PI * 2, 0, 0.72), blanco);
+    const parabolica = new THREE.Group();
+    plato.position.y = -1.5; plato.castShadow = true;
+    parabolica.add(plato); parabolica.rotation.set(Math.PI - 0.5, 0, 0.55); parabolica.position.set(cx, yT + 2, cz + 1.3);
+    extra.add(parabolica);
+    tubo(new THREE.Vector3(cx, yT + 1, cz + 1.3), new THREE.Vector3(cx, yT + 2, cz + 1.3), 0.09, blanco);
+
+    // Letrero de la esquina, con el logotipo calcado del plano del Piso 8.
+    const cartel = new THREE.Group(), panel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.32, 0.1), mt({ color: 0x0c1430, emissive: 0x0c1430 }));
+    const trazos = formas(leerAnillos(geometria("piso-8")!.logos["caracol-radio-derecha"]));
+    const encendido = (arco: boolean) => {
+      const f = trazos.filter((t) => (Math.min(...t.getPoints().map((p) => p.y)) > (H / 2 - 921) * S) === arco);
+      const g = new THREE.ShapeGeometry(f).translate(-(1128.5 - W / 2) * S, -(H / 2 - 934.5) * S, 0).scale(1.55, 1.55, 1);
+      const m = new THREE.Mesh(g, mt(arco ? { color: 0xff2a2a, emissive: 0xff2a2a } : { color: 0xffffff, emissive: 0xffffff }));
+      m.position.z = 0.07;
+      return m;
+    };
+    cartel.add(panel, encendido(false), encendido(true));
+    enCara(cartel, 2.3, 0.16, ALTO / 2 + 0.04);
+    extra.add(cartel);
     this.techo.grupo.add(extra); this.techo.espejo.add(extra.clone());
 
     // El suelo es el espejo: translúcido sobre el reflejo.
@@ -191,11 +238,11 @@ export class Escena {
       new THREE.MeshBasicMaterial({ color: FONDO, transparent: true, opacity: 0.8, depthWrite: false }));
     suelo.renderOrder = 5;
     this.s.add(suelo);
-    for (const n of [...this.niveles, this.techo]) n.grupo.traverse((o) => { o.renderOrder += 10; });
+    for (const n of [this.bajo, ...this.niveles, this.techo]) n.grupo.traverse((o) => { o.renderOrder += 10; });
 
-    this.s.add(new THREE.HemisphereLight(0xffffff, 0x555555, 2));
+    this.s.add(new THREE.HemisphereLight(0xeaf2ff, 0x6a5a55, 1.9));
     const sol = new THREE.DirectionalLight(0xffffff, 2.2);
-    sol.position.set(16, 34, 22);
+    sol.position.set(-24, 30, -4);
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
     Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 22, bottom: -16, far: 90 });
@@ -209,7 +256,7 @@ export class Escena {
       const b = el.getBoundingClientRect();
       v.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
       rayo.setFromCamera(v, this.c);
-      return (rayo.intersectObjects(this.tocables, false)[0]?.object.userData.piso as number) ?? null;
+      return (rayo.intersectObjects([...this.tocables, ...this.opacos], false)[0]?.object.userData.piso as number) || null;
     };
     const on = <K extends keyof HTMLElementEventMap>(t: K, f: (e: HTMLElementEventMap[K]) => void) => {
       el.addEventListener(t, f); this.limpiar.push(() => el.removeEventListener(t, f));
@@ -251,8 +298,8 @@ export class Escena {
 
   /** Distancia para que el edificio completo quepa en cualquier proporción de pantalla. */
   private vista() {
-    const t = Math.tan((FOV * Math.PI) / 360), alto = this.niveles.length * ALTO + 7;
-    const r = Math.max((alto + 9) / (2 * t), 24 / (2 * t * this.c.aspect));
+    const t = Math.tan((FOV * Math.PI) / 360), alto = this.techo.base + 7;
+    const r = Math.max((alto + 7.5) / (2 * t), 24 / (2 * t * this.c.aspect));
     // En escritorio el edificio cede sitio al texto de la izquierda.
     return { r, y: alto * 0.42, dx: this.movil ? 0 : 0.11, cerca: this.movil ? 0.95 : 0.8 };
   }
@@ -285,13 +332,15 @@ export class Escena {
       });
     });
   }
-  private mover(n: Nivel, desfase: number, opacidad: number, dur = 0.9) {
+  private mover(n: Nivel, desfase: number, opacidad: number, dur = 0.9, piel = 1) {
     gsap.killTweensOf(n);
     n.grupo.visible = n.espejo.visible = true;
     gsap.to(n, {
-      desfase, opacidad, duration: this.quieto ? 0.01 : dur, ease: "power3.inOut", onUpdate: () => {
+      desfase, opacidad, piel, duration: this.quieto ? 0.01 : dur, ease: "power3.inOut", onUpdate: () => {
         n.grupo.position.y = n.espejo.position.y = n.base + n.desfase;
         n.mats.forEach(({ m, o }) => { m.opacity = o * n.opacidad; });
+        n.fachada.forEach((m) => { m.opacity = n.opacidad * n.piel; m.depthWrite = m.opacity > 0.9; });
+        n.interior.visible = n.piel < 0.98 && n.opacidad > 0.5;
         n.grupo.visible = n.espejo.visible = n.opacidad > 0.01;
         this.sucia = true;
       },
@@ -300,7 +349,7 @@ export class Escena {
   private pintar() {
     for (const n of this.niveles) {
       const act = n.piso.id === this.sel, sob = n.piso.id === this.sobre;
-      n.borde.color.set(act || sob ? 0xffff51 : n.piso.estado === "publicado" ? 0xffffff : 0x8a8a8a);
+      n.borde.color.set(act || sob ? 0xffff51 : n.piso.estado === "publicado" ? 0xffffff : 0xc9b3aa);
       n.borde.emissive.set(act ? 0xffff51 : 0x000000);
       n.borde.emissiveIntensity = 0.5;
     }
@@ -315,24 +364,26 @@ export class Escena {
     const { r } = this.vista();
     gsap.killTweensOf(this.cam);
     this.animando = false; this.ctl.enabled = false; this.giro = false;
-    Object.assign(this.cam, { r: r * 1.25, t: 0.75, f: 1.55, y: 0.6, dx: 0 });
+    Object.assign(this.cam, { r: r * 1.25, t: CARA, f: 1.55, y: 0.6, dx: 0 });
     this.colocar();
     this.animando = true;
   }
-  entrar() { const v = this.vista(); this.giro = true; return this.volar({ r: v.r, y: v.y, dx: v.dx, f: 1.12, t: 0.75 }, 2.2); }
+  entrar() { const v = this.vista(); this.giro = true; return this.volar({ r: v.r, y: v.y, dx: v.dx, f: 1.12, t: CARA }, 2.2); }
 
   seleccionar(p: number | null) {
     this.sel = p;
     this.pintar();
     const i = this.niveles.findIndex((n) => n.piso.id === p), v = this.vista();
     if (i < 0) {
-      [...this.niveles, this.techo].forEach((n) => this.mover(n, 0, 1));
+      [this.bajo, ...this.niveles, this.techo].forEach((n) => this.mover(n, 0, 1));
       return this.volar({ r: v.r, y: v.y, dx: v.dx, f: 1.12 });
     }
     this.giro = false;
     const alto = this.niveles.length > 1 ? 4.2 : 3;
-    this.niveles.forEach((n, j) => this.mover(n, j > i ? alto : 0, j > i ? 0.22 : 1));
-    this.mover(this.techo, alto, i === this.niveles.length - 1 ? 0.28 : 0.22);
+    const ver = (n: Nivel) => (n.piso.estado === "publicado" ? 0.07 : 1);
+    this.niveles.forEach((n, j) => this.mover(n, j > i ? alto : 0, j > i ? 0.16 : 1, 0.9, j === i ? ver(n) : 1));
+    this.mover(this.bajo, 0, 1);
+    this.mover(this.techo, alto, 0.16);
     return this.volar({ r: v.r * v.cerca, dx: v.dx, y: this.niveles[i].base + 0.4, f: 0.86 });
   }
 
@@ -341,7 +392,8 @@ export class Escena {
     this.sel = p; this.pintar(); this.giro = false;
     const i = this.niveles.findIndex((n) => n.piso.id === p);
     if (i < 0) return Promise.resolve();
-    this.niveles.forEach((n, j) => this.mover(n, j > i ? 5 : 0, j > i ? 0 : j < i ? 0 : 1, 0.7));
+    this.niveles.forEach((n, j) => this.mover(n, j > i ? 5 : 0, j === i ? 1 : 0, 0.7, 0));
+    this.mover(this.bajo, 0, 0, 0.7);
     this.mover(this.techo, 5, 0, 0.7);
     const t = Math.tan((FOV * Math.PI) / 360);
     return this.volar({ r: Math.max(22 / (2 * t), 14.5 / (2 * t * this.c.aspect)), y: this.niveles[i].base, f: 0, t: 0, dx: 0 }, 1.25);
@@ -357,13 +409,13 @@ export class Escena {
 
   destruir() {
     cancelAnimationFrame(this.raf);
-    gsap.killTweensOf([this.cam, this.techo, ...this.niveles]);
+    gsap.killTweensOf([this.cam, this.bajo, this.techo, ...this.niveles]);
     this.limpiar.forEach((f) => f());
     this.ctl.dispose();
     this.s.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
-      for (const x of [m.material].flat()) x?.dispose?.();
+      for (const x of [m.material].flat() as THREE.MeshStandardMaterial[]) { x?.map?.dispose(); x?.emissiveMap?.dispose(); x?.dispose?.(); }
     });
     this.r.dispose();
   }

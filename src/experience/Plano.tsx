@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import gsap from "gsap";
 import { COLORES, type Area, type Piso } from "@/lib/tipos";
-import { caja, leerAnillos, PLANO7 } from "./geometria";
+import { caja, geometria, leerAnillos, logoDe } from "./geometria";
 import { Icono } from "./iconos";
 import { PlanoBase } from "./PlanoBase";
 
@@ -27,7 +27,8 @@ export function Plano({ piso, areas, sel, visitadas, alElegir }: Props) {
   const arrastro = useRef(false);
 
   const marco = useMemo(() => {
-    if (piso.plano === "piso-7") return caja(leerAnillos(PLANO7.contorno)[0]);
+    const g = geometria(piso.plano);
+    if (g) return caja(leerAnillos(g.contorno)[0]);
     return { x: 0, y: 0, w: piso.ancho, h: piso.alto };
   }, [piso]);
 
@@ -121,9 +122,10 @@ export function Plano({ piso, areas, sel, visitadas, alElegir }: Props) {
             <polygon key={a.id} points={a.zona.join(" ")} onClick={() => tocar(a.id)} className={`zona ${a.tipo}${a.id === sel ? " sel" : ""}`}
               style={{ "--f": COLORES[a.color].fondo, "--b": COLORES[a.color].borde } as React.CSSProperties} />
           ))}
+          {areas.map((a) => { const l = logoDe(piso.plano, a.id); return l && <path key={a.id} d={l} className={`marca${a.id === sel ? " sel" : ""}`} fillRule="evenodd" />; })}
           {areas.map((a) => (
             <g key={a.id} transform={`translate(${a.x} ${a.y})`}>
-              <g className={`punto ${a.tipo}${a.id === sel ? " sel" : ""}${visitadas.has(a.id) ? " visto" : ""}`} role="button" tabIndex={0}
+              <g className={`punto ${a.tipo}${a.id === sel ? " sel" : ""}${visitadas.has(a.id) ? " visto" : ""}${logoDe(piso.plano, a.id) ? " con-logo" : ""}`} role="button" tabIndex={0}
                 aria-label={`${a.nombre}${visitadas.has(a.id) ? ", visitada" : ""}`} style={{ "--f": COLORES[a.color].fondo, "--b": COLORES[a.color].borde } as React.CSSProperties}
                 onClick={() => tocar(a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alElegir(a.id); } }}>
                 <circle className="toque" r="15" />

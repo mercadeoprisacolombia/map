@@ -1,28 +1,46 @@
-// Convierte el plano base (PNG) en geometría vectorial por capas.
-// Uso: npm run plano:vectorizar   →  src/data/piso-7.json
+// Convierte los planos base (PNG) en geometría vectorial por capas.
+// Uso: npm run plano:vectorizar [-- 8]   →  src/data/piso-7.json, piso-8.json
 import sharp from "sharp";
 import potrace from "potrace";
 import { writeFileSync } from "node:fs";
 
-const SRC = "assets/plano-piso-7/plano-base.png";
-const K = 2; // sobremuestreo para curvas limpias
-// Rótulos del PNG: se borran del trazo y se vuelven a componer como texto real.
-const TEXTOS = [
-  // x, y, ancho, alto, gris de fondo
-  [688, 1034, 104, 22, 88], [664, 1161, 108, 21, 49], [643, 1295, 90, 20, 49],
-  [845, 489, 84, 28, 88], [748, 1577, 84, 28, 88],
-];
+// Rótulos del PNG (x, y, ancho, alto, gris de fondo): se borran y se componen como texto real.
+const ESCALERAS = [[845, 489, 84, 28, 88], [748, 1577, 84, 28, 88]];
+const PISOS = {
+  7: { dir: "assets/plano-piso-7", textos: [[688, 1034, 104, 22, 88], [664, 1161, 108, 21, 49], [643, 1295, 90, 20, 49], ...ESCALERAS] },
+  8: {
+    dir: "assets/plano-piso-8", textos: ESCALERAS,
+    // Vacíos (doble altura) con degradado: se dibujan como polígonos.
+    vacios: [[580, 955, 140, 152], [704, 955, 109, 160]],
+    // Salas que solo aparecen en el plano completo.
+    completar: [[435, 1090, 210, 112], [735, 1117, 222, 80], [881, 710, 118, 158], [880, 1345, 90, 164], [837, 1515, 36, 45]],
+    logos: {
+      "caracol-radio-derecha": [1055, 903, 147, 63], "los-40": [845, 1020, 95, 57], tropicana: [133, 1333, 142, 38], besame: [149, 1430, 114, 56],
+      "radio-acktiva": [135, 1543, 129, 47], "caracol-radio-izquierda": [157, 1650, 108, 46], "radio-santa-fe": [398, 1712, 90, 40], as: [982, 1582, 76, 52],
+    },
+  },
+};
 const ESCALERA = [375, 905, 168, 152]; // la escalera de caracol se traza solo por sus líneas
+const en = ([a, b, w, h], x, y) => x >= a && x < a + w && y >= b && y < b + h;
 
-const { data, info } = await sharp(SRC).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+for (const [numero, P] of Object.entries(PISOS).filter(([n]) => !process.argv[2] || n === process.argv[2])) {
+const leer = (f) => sharp(`${P.dir}/${f}.png`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+const { data, info } = await leer("plano-base"), { data: completo } = await leer("plano-completo");
 const { width: W, height: H } = info;
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const i = (y * W + x) * 3;
+  if (P.completar?.some((r) => en(r, x, y))) for (let j = 0; j < 3; j++) data[i + j] = completo[i + j];
+  if (P.vacios?.some((r) => en(r, x, y)) && data[i] < 200) data.fill(49, i, i + 3);
+  // Los iconos cian (micrófonos, cámaras) están en el plano completo.
+  if (P.logos && !en(ESCALERA, x, y) && completo[i] < 90 && completo[i + 1] > 170 && completo[i + 2] > 200) { data[i] = 0; data[i + 1] = 223; data[i + 2] = 242; }
+}
 const lum = Buffer.alloc(W * H), sat = Buffer.alloc(W * H);
 for (let i = 0; i < W * H; i++) {
   const [r, g, b] = [data[i * 3], data[i * 3 + 1], data[i * 3 + 2]];
   lum[i] = (r + g + b) / 3;
   sat[i] = Math.max(r, g, b) - Math.min(r, g, b);
 }
-const enTexto = (x, y) => TEXTOS.find(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
+const enTexto = (x, y) => P.textos.find((r) => en(r, x, y));
 const cercaDeColor = Buffer.alloc(W * H);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (sat[y * W + x] > 40)
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
@@ -30,19 +48,19 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (sat[y * W + x] > 40)
     if (X >= 0 && Y >= 0 && X < W && Y < H) cercaDeColor[Y * W + X] = 1;
   }
 
-async function trazar(canal, umbral, turd = 40, tol = 0.5) {
+async function trazar(canal, umbral, turd = 40, tol = 0.5, K = 2, [rx, ry, W, H] = [0, 0, info.width, info.height]) {
   const grande = await sharp(canal, { raw: { width: W, height: H, channels: 1 } })
     .resize(W * K, H * K, { kernel: "cubic" }).toColourspace("b-w").raw().toBuffer();
   const mono = Buffer.from(grande.map((v) => (v > umbral ? 0 : 255)));
   const png = await sharp(mono, { raw: { width: W * K, height: H * K, channels: 1 } }).png().toBuffer();
   const svg = await new Promise((ok, no) =>
     potrace.trace(png, { turdSize: turd, optTolerance: tol, threshold: 128 }, (e, s) => (e ? no(e) : ok(s))));
-  return simplificar(svg.match(/ d="([^"]*)"/)[1], tol);
+  return simplificar(svg.match(/ d="([^"]*)"/)[1], tol, K, rx, ry);
 }
 
 // Aplana las curvas y elimina puntos redundantes (Ramer–Douglas–Peucker).
-function simplificar(d, tol) {
-  const t = d.match(/[MCLZ]|-?\d+(?:\.\d+)?/g), anillos = [];
+function simplificar(d, tol, K, rx, ry) {
+  const t = d.match(/[MCLZ]|-?\d+(?:\.\d+)?/g) ?? [], anillos = [];
   let i = 0, cmd = "", r = [];
   const n = () => +t[i++] / K;
   while (i < t.length) {
@@ -71,7 +89,7 @@ function simplificar(d, tol) {
   };
   return anillos.map((a) => { const m = a.length >> 1; return [...rdp(a.slice(0, m + 1)).slice(0, -1), ...rdp(a.slice(m))]; })
     .filter((a) => a.length > 3)
-    .map((a) => "M" + a.map(([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`).join("L") + "Z").join("");
+    .map((a) => "M" + a.map(([x, y]) => `${+(x + rx).toFixed(1)} ${+(y + ry).toFixed(1)}`).join("L") + "Z").join("");
 }
 const capa = (f) => { const b = Buffer.alloc(W * H); for (let i = 0; i < W * H; i++) b[i] = f(i, i % W, (i / W) | 0); return b; };
 
@@ -91,11 +109,19 @@ const colorDe = (i) => {
   }
   return mejor;
 };
-const enEscalera = (x, y) => { const [a, b, w, h] = ESCALERA; return x >= a && x < a + w && y >= b && y < b + h; };
+const enEscalera = (x, y) => en(ESCALERA, x, y);
 const iconos = {};
 for (const k of claves) iconos[k] = await trazar(capa((i, x, y) =>
-  sat[i] <= 40 || colorDe(i) !== k ? 0 : enEscalera(x, y) ? (lum[i] > 118 ? 255 : 0) : sat[i]), 70, 30, 0.2);
+  sat[i] <= 40 || colorDe(i) !== k ? 0 : enEscalera(x, y) ? (lum[i] > (P.logos ? 98 : 118) ? 255 : 0) : sat[i]), 70, 30, 0.2);
 const escalera = await trazar(capa((i, x, y) => (enEscalera(x, y) ? sat[i] : 0)), 60, 400);
+
+// Logotipos: se calcan tal cual, en su sitio.
+const logos = {};
+for (const [k, r] of Object.entries(P.logos ?? {})) {
+  const [a, b, w, h] = r, c = Buffer.alloc(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + b) * W + x + a) * 3; c[y * w + x] = Math.min(completo[i], completo[i + 1], completo[i + 2]); }
+  logos[k] = await trazar(c, 128, 4, 0.1, 6, r);
+}
 
 // Contorno del edificio: inunda desde fuera; lo que no se alcanza es interior.
 const fuera = Buffer.alloc(W * H), cola = [0]; fuera[0] = 1;
@@ -108,6 +134,7 @@ while (cola.length) {
   }
 }
 const contorno = await trazar(capa((i) => (fuera[i] ? 0 : 255)), 128, 5000, 0.6);
-const out = { ancho: W, alto: H, contorno, macizos, mobiliario, muros, escalera, iconos };
-writeFileSync("src/data/piso-7.json", JSON.stringify(out));
-for (const [k, v] of Object.entries(out)) console.log(k, JSON.stringify(v).length);
+const out = { ancho: W, alto: H, contorno, macizos, mobiliario, muros, escalera, iconos, logos };
+writeFileSync(`src/data/piso-${numero}.json`, JSON.stringify(out));
+console.log(`Piso ${numero}: ${(JSON.stringify(out).length / 1024).toFixed(0)} KB`);
+}
